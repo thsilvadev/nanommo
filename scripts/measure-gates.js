@@ -18,9 +18,9 @@ const GATES = [
   ['ipora_beach_0', 12, '>=', 4, 3], ['ipora_beach_0', 21, '<=', 1, 4],
   ['kwaioua_forest_0', 17, '>=', 4, 3], ['kwaioua_forest_0', 20, '<=', 2, 4],
   ['kwaioua_forest_2', 17, '>=', 4, 2], ['kwaioua_forest_2', 20, '<=', 2, 4],
-  ['caete_4', 30], ['caete_5', 30],
+  ['caete_4', 30], ['ipora_beach_3', 30],
 ];
-const MIN_EXTRA_POTIONS = 1.3; // Caetê 5 against Caetê 4
+const MIN_EXTRA_POTIONS = 1.3; // Iporá Beach 3 against Caetê 4
 const LEVELS = [...new Set(GATES.map(([, level]) => level))];
 const SEEDS = Number(process.env.SEEDS || 8), HOURS = Number(process.env.HOURS || 2);
 
@@ -67,11 +67,11 @@ async function main() {
     const judged = (antidote) => rule ? verdict(weapons.map((weapon) => results[key(mapId, level, weapon, antidote)]), rule, limit, need) : '-';
     return [`${mapId} L${level}`, { target: rule ? `${rule} ${limit} for ${need}` : '-', ...Object.fromEntries(weapons.map((weapon) => [weapon, cell(weapon)])), with: judged(true), without: judged(false) }];
   })));
-  console.log('Potions per hour at 30, with / without the Antidote (Caetê 5 must cost at least 30% more)');
+  console.log('Potions per hour at 30, with / without the Antidote (Iporá Beach 3 must cost at least 30% more)');
   console.table(Object.fromEntries(weapons.map((weapon) => {
-    const [four, five] = ['caete_4', 'caete_5'].map((mapId) => [true, false].map((antidote) => results[key(mapId, 30, weapon, antidote)].potions));
+    const [four, five] = ['caete_4', 'ipora_beach_3'].map((mapId) => [true, false].map((antidote) => results[key(mapId, 30, weapon, antidote)].potions));
     const extra = five.map((value, index) => value / four[index]);
-    return [weapon, { 'Caetê 4': four.map(Math.round).join(' / '), 'Caetê 5': five.map(Math.round).join(' / '), extra: extra.map((value) => `${Math.round((value - 1) * 100)}%`).join(' / '), verdict: extra[0] >= MIN_EXTRA_POTIONS ? 'ok' : 'MISS' }];
+    return [weapon, { 'Caetê 4': four.map(Math.round).join(' / '), 'Iporá Beach 3': five.map(Math.round).join(' / '), extra: extra.map((value) => `${Math.round((value - 1) * 100)}%`).join(' / '), verdict: extra[0] >= MIN_EXTRA_POTIONS ? 'ok' : 'MISS' }];
   })));
   if (process.argv.includes('--detail')) {
     console.table(jobs.map((job) => {

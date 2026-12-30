@@ -1,0 +1,5 @@
+[
+  { "note": "meadow in the wood", "from": [7.05, 3.85, 0.85, 0.6], "to": [5.95, 6.45], "scale": 0.95 },
+  { "note": "meadow south of the village", "from": [7.05, 3.85, 0.85, 0.6], "to": [6.95, 7.12], "scale": 1.05, "flip": true },
+  { "note": "its lower half", "from": [6.1, 8.75, 0.7, 0.5], "to": [6.95, 7.5], "scale": 1 }
+]

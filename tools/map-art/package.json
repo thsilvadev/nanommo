@@ -1,0 +1,8 @@
+{
+  "name": "nanommo-map-art",
+  "private": true,
+  "description": "Offline pipeline of the world map art: repaint blocks of cells, enlarge, cut into tiles. Not part of the pnpm workspace.",
+  "type": "module",
+  "scripts": { "test": "node --test test/*.test.mjs" },
+  "devDependencies": { "sharp": "0.33.5" }
+}

@@ -6,6 +6,9 @@ import { ChatNoticeService } from '../../../core/chat-notice.service';
 import { CharacterStore } from '../../../core/game.store';
 import { LocaleService } from '../../../core/locale.service';
 import { PartyStore } from '../../../core/party.store';
+import { SocialStore } from '../../../core/social.store';
+import { socialText } from '../../../core/social-text';
+import { ChatDraftStore } from '../chat/chat-draft.store';
 import { CharacterViewerComponent } from '../../../shared/character-viewer/character-viewer.component';
 import type { AnimationState } from '../../../shared/character-animation/animation-state';
 import { portraitHandTypes, portraitModel } from '../character-portrait';
@@ -44,6 +47,11 @@ const IDLE: AnimationState = { base: 'Idle' };
             {{ locale.t('Invite to group') }}
           </button>
         }
+        @if (!mine()) {
+          @if (entry().online && !blocked()) { <button type="button" class="town-action" (click)="draft.whisperTo(entry().name)">{{ locale.t('Private message') }}</button> }
+          @if (!blocked() && !social.isFriend(entry().characterId)) { <button type="button" class="town-action" [disabled]="!entry().online || social.busy()" (click)="social.addFriend(entry().name)">{{ locale.t('Add friend') }}</button> }
+          <button type="button" class="town-action town-block" [disabled]="social.busy()" (click)="blocked() ? social.unblock(entry().characterId) : social.block(entry().name)">{{ locale.t(blocked() ? 'Unblock' : 'Block') }}</button>
+        }
       </div>
     </section>`,
   styles: [`
@@ -58,6 +66,7 @@ const IDLE: AnimationState = { base: 'Idle' };
     .town-player-actions { display: flex; flex-direction: column; gap: 6px; }
     .town-action { width: 100%; padding: 8px 10px; background: #100c09; border: 1px solid #493521; color: #d2ba86; font: 20px Arial; cursor: pointer; min-height: var(--nm-control-h); }
     .town-action:hover:not(:disabled) { border-color: #8a6a3e; color: #f0dcae; }
+    .town-block { border-color: transparent; background: transparent; color: #a8806f; font-size: 16px; }
     .town-action:disabled { opacity: 0.45; cursor: not-allowed; }
   `],
 })
@@ -69,6 +78,10 @@ export class TownPlayerCardComponent {
   private readonly characters = inject(CharacterStore);
   private readonly notices = inject(ChatNoticeService);
   private readonly catalog = inject(CatalogService);
+  protected readonly social = inject(SocialStore);
+  protected readonly draft = inject(ChatDraftStore);
+  protected readonly mine = computed(() => this.entry().characterId === this.characters.character()?.id);
+  protected readonly blocked = computed(() => this.social.isBlocked(this.entry().characterId));
   readonly busy = signal(false);
   readonly viewerFailed = signal(false);
   readonly idle = IDLE;
@@ -98,7 +111,7 @@ export class TownPlayerCardComponent {
     const members = this.party.members() ?? [];
     if (target === this.characters.character()?.id) return false;
     if (members.some((m: { characterId: string }) => m.characterId === target)) return false;
-    return members.length < TOWN_PARTY_LIMIT;
+    return members.length < TOWN_PARTY_LIMIT && !this.blocked();
   });
 
   async invite(): Promise<void> {
@@ -109,7 +122,7 @@ export class TownPlayerCardComponent {
       if (!ok) {
         const code = this.party.lastErrorCode();
         if (code === 'CANDIDATE_ALREADY_IN_PARTY') this.notices.error(this.locale.t('The character is already in a group.'));
-        else this.notices.error(this.locale.t(code || this.party.error() || 'Unable to update group.'));
+        else this.notices.error(socialText(this.locale, code, this.entry().name) ?? this.locale.t(code || this.party.error() || 'Unable to update group.'));
       }
     } finally {
       this.busy.set(false);

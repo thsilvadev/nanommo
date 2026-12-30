@@ -21,7 +21,7 @@ describe('Balance Storage template', () => {
 });
 
 describe('Vendor trade layout', () => {
-  it('aligns the trade grids to the conversation, fits 24 equal slots and keeps confirmation visible', () => {
+  it('aligns the trade grids to the name of the NPC, fits 24 equal slots and keeps confirmation visible', () => {
     const saleRows = signal(Array.from({ length: 12 }, (_, index) => ({
       id: 'row-' + index, itemId: 'food_bread', quantity: 20,
     })));
@@ -64,7 +64,7 @@ describe('Vendor trade layout', () => {
     const stock = panel.querySelectorAll('#vendor-stock-list .vendor-slot');
     const sale = panel.querySelectorAll('#vendor-drop-list .vendor-slot');
     const button = panel.querySelector<HTMLButtonElement>('.vendor-sale-actions button')!;
-    const conversation = panel.querySelector('.npc-conversation')!.getBoundingClientRect();
+    const conversation = panel.querySelector('.vendor-title')!.getBoundingClientRect();
     for (const selector of ['.vendor-trade', '.vendor-sale-actions']) {
       const bounds = panel.querySelector(selector)!.getBoundingClientRect();
       expect(bounds.left).toBeCloseTo(conversation.left, 0);

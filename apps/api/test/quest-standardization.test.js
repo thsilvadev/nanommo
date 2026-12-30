@@ -483,24 +483,11 @@ async function run() {
   assert.match(textOf('apps/frontend/src/app/core/vendor.store.ts'), /Quest-only items cannot be attached to Mail/);
   assert.match(textOf('apps/frontend/src/app/core/vendor.store.ts'), /Quest-reward items cannot be attached to Mail/);
   const vendorTemplate = textOf('apps/frontend/src/app/features/play/vendor-panel.html');
-  const vendorStyles = textOf('apps/frontend/src/app/features/play/vendor-panel.css');
   const globalStyles = textOf('apps/frontend/src/styles.css');
-  const vendorComponent = textOf('apps/frontend/src/app/features/play/components.ts');
-  assert.match(vendorTemplate, /!interactionTyping\(\)/, 'Dialogue/action controls should only appear after the typewriter finishes');
-  assert.match(vendorTemplate, /section class="vendor-panel"[^>]*click.*revealInteractionText\(\)/, 'Clicking anywhere in the NPC panel should reveal the full line');
-  assert.doesNotMatch(vendorTemplate, /quest-offer-row|quest-actions-panel|quest-offer-dialogue/);
-  assert.match(globalStyles, /font:18px\/1\.55 Georgia/);
-  assert.match(globalStyles, /quest-action-button/);
-  assert.match(globalStyles, /quest-primary-action:hover[^\{]*\{[^}]*0 0 18px/);
   assert.match(globalStyles, /crafting-open-button:hover[^\{]*\{[^}]*#9b7417/);
-  assert.match(globalStyles, /#2c1e11/);
-  assert.match(vendorTemplate, /choice.id==='alchemy'/);
-  assert.match(vendorTemplate, /npc-conversation/);
-  assert.match(vendorComponent, /The dialogue node is the source of truth for spoken text/);
-  assert.doesNotMatch(vendorTemplate, /vendor\.questSpeechOverride\(\) as speech/);
-  assert.doesNotMatch(vendorTemplate, /interaction\.kind==='active' && !interactionTyping\(\)/);
-  assert.match(vendorComponent, /this.displayedInteractionText.set\(this.interactionTextTarget\)/);
-  assert.match(vendorComponent, /this.interactionTyping.set\(false\)/);
+  // What the NPC says and the answers are in features/play/npc-dialogue, with specs of their own; the panel keeps the services.
+  assert.doesNotMatch(vendorTemplate, /quest-offer-row|quest-actions-panel|quest-offer-dialogue|npc-conversation|quest-choices/);
+  assert.doesNotMatch(textOf('apps/frontend/src/app/features/character/quests-window.component.ts'), /turn-in/, 'a quest is turned in to its NPC, never from the window');
 
   // Public mirrors and the no-normal-drop invariant are part of the catalogue contract.
   for (const name of ['items.json', 'npc_catalog.json', 'quests.json']) {

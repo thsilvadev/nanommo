@@ -73,7 +73,7 @@ function runParty({ builds, level, map, seed, masteryLevel, own, drop, watch, fo
 }
 
 const PARTIES = { 'sword, bow, healer': ['sword', 'bow', 'rod:healer'], 'sword, bow, greatsword': ['sword', 'bow', 'greatsword'], 'sword, bow, dagger': ['sword', 'bow', 'dagger'], 'sword, bow, necromancer': ['sword', 'bow', 'rod:necromancer'] };
-const HUNTS = [['37, Caetê 3', 37, 'caete_3'], ['45, Kwaiouá 7', 45, 'kwaioua_forest_7']];
+const HUNTS = [['37, Caetê 3', 37, 'caete_3'], ['45, Kwaiouá 6', 45, 'kwaioua_forest_6']];
 const summary = (rows, key) => { const mean = rows.reduce((sum, row) => sum + row[key], 0) / rows.length; return { mean, error: 2 * Math.sqrt(rows.reduce((sum, row) => sum + (row[key] - mean) ** 2, 0) / Math.max(1, rows.length - 1) / rows.length) }; };
 const cell = ({ mean, error }) => (mean >= 100 ? `${Math.round(mean)} ±${Math.round(error)}` : `${mean.toFixed(2)} ±${error.toFixed(2)}`);
 const share = (value, base) => `${value >= base ? '+' : ''}${(100 * (value / base - 1)).toFixed(0)}%`;
@@ -108,8 +108,8 @@ const SECTIONS = {
   },
   essences: async (run) => {
     const { SETS } = require('./measure-essences'), full = SETS.rod.map((id) => `essence_${id}`), rows = {};
-    await Promise.all(['rod:light', 'rod:necromancer'].map(async (weapon) => { const [none, set, wraith] = (await Promise.all([[], full, ['essence_wraith']].map((essences) => run({ kind: 'hunt', weapon, level: 45, map: 'kwaioua_forest_7', essences })))).map((got) => summary(got, 'xp')); rows[weapon] = { none: cell(none), set: cell(set), gain: share(set.mean, none.mean), 'Wraith alone': share(wraith.mean, none.mean) }; }));
-    console.log('\nEssences, level 45, Kwaiouá 7 (XP per hour)'); console.table(rows);
+    await Promise.all(['rod:light', 'rod:necromancer'].map(async (weapon) => { const [none, set, wraith] = (await Promise.all([[], full, ['essence_wraith']].map((essences) => run({ kind: 'hunt', weapon, level: 45, map: 'kwaioua_forest_6', essences })))).map((got) => summary(got, 'xp')); rows[weapon] = { none: cell(none), set: cell(set), gain: share(set.mean, none.mean), 'Wraith alone': share(wraith.mean, none.mean) }; }));
+    console.log('\nEssences, level 45, Kwaiouá 6 (XP per hour)'); console.table(rows);
   },
   party: async (run) => {
     const rows = {};
@@ -119,10 +119,10 @@ const SECTIONS = {
   guard: async (run) => {
     const rows = {}, pair = ['staff:ice', 'sword:before+shield:guard'], cases = { 'two foes start beside the Staff': [pair, ['flamingtreant', 'rootboundbrute'], true], 'three against three': [[...pair, 'bow:rain']] };
     await Promise.all(Object.entries(cases).flatMap(([size, [builds, foes, caught]]) => [[true, "level's Mastery"], [false, 'Mastery 20']].flatMap(([own, points]) => [[['provoke', 'guardian_link'], 'neither'], [['guardian_link'], 'Provoke'], [[], 'Provoke and Guardian Link']].map(async ([drop, page]) => {
-      const got = await run({ kind: 'party', builds, level: 45, map: 'kwaioua_forest_7', masteryLevel: 20, own, drop, watch: 0, foes, caught, hours: Number(process.env.HOURS || 2) });
+      const got = await run({ kind: 'party', builds, level: 45, map: 'kwaioua_forest_6', masteryLevel: 20, own, drop, watch: 0, foes, caught, hours: Number(process.env.HOURS || 2) });
       rows[`${size}, ${points}, ${page}`] = { 'blows aimed at the Staff': cell({ mean: 100 * summary(got, 'aimed').mean, error: 100 * summary(got, 'aimed').error }) + '%', 'damage to it per fight': cell(summary(got, 'hurt')), 'its deaths/h': cell(summary(got, 'watched')), 'XP/h each': cell(summary(got, 'xp')), 'potions/h': cell(summary(got, 'potions')) };
     }))));
-    console.log('\nA Staff behind a Sword and Shield (Guard branch), level 45, Kwaiouá 7. Lines of the guard: attack whoever aims at the Staff; Provoke on the same condition; Guardian Link on an ally without it'); console.table(Object.fromEntries(Object.entries(rows).sort()));
+    console.log('\nA Staff behind a Sword and Shield (Guard branch), level 45, Kwaiouá 6. Lines of the guard: attack whoever aims at the Staff; Provoke on the same condition; Guardian Link on an ally without it'); console.table(Object.fromEntries(Object.entries(rows).sort()));
   },
 };
 

@@ -9,6 +9,7 @@ class InviteDto {
   @IsOptional() @IsString() @MaxLength(16) candidateName?:string;
   @IsOptional() @IsString() @MaxLength(100) clientRequestId?:string;
 }
+class JoinRequestDto { @IsUUID() characterId!:string; @IsOptional() @IsString() @MaxLength(100) clientRequestId?:string; }
 class LeaveDto { @IsOptional() @IsBoolean() cancel?:boolean; }
 class AutoDto { @IsBoolean() enabled!:boolean; }
 class LeaderDto { @IsUUID() characterId!:string; @IsOptional() @IsString() @MaxLength(100) clientRequestId?:string; }
@@ -25,6 +26,7 @@ export class PartyController {
   private async id(req:any){const c=await this.characters.getCharacterByUserId(req.user.userId);if(!c)throw new NotFoundException('Character not found');return c.id;}
   @Get() async get(@Request()req:any){return this.parties.get(await this.id(req));}
   @Post('invites') async invite(@Request()req:any,@Body()dto:InviteDto){return this.parties.invite(await this.id(req),dto.candidateId,dto.candidateName,dto.clientRequestId??randomUUID());}
+  @Post('requests') async requestJoin(@Request()req:any,@Body()dto:JoinRequestDto){return this.parties.requestJoin(await this.id(req),dto.characterId,dto.clientRequestId??randomUUID());}
   @Post('invites/:id/accept') async accept(@Request()req:any,@Param('id')id:string){return this.parties.accept(await this.id(req),id);}
   @Delete('invites/:id') async cancel(@Request()req:any,@Param('id')id:string){return this.parties.cancelInvite(await this.id(req),id);}
   @Post('leave') async leave(@Request()req:any,@Body()dto:LeaveDto){return this.parties.leave(await this.id(req),dto.cancel===true);}

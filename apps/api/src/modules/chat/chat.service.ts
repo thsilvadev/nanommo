@@ -1,4 +1,3 @@
-import { containsProhibitedLanguage } from '../moderation/language-filter';
 import { BadRequestException, Injectable, Logger, NotFoundException, HttpException, HttpStatus } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
@@ -9,6 +8,11 @@ import { GlobalChatHistoryService, TransientChatHistoryService } from './chat-hi
 import { Inject } from '@nestjs/common';
 import { REDIS_CLIENT } from '../../config/redis.provider';
 import { Redis } from 'ioredis';
+import { InjectDataSource } from '@nestjs/typeorm';
+import { DataSource } from 'typeorm';
+import { SocialService } from '../social/social.service';
+import { chatText, resolveChatItems } from './chat-items';
+import { PrivateChatService } from './private-chat.service';
 
 @Injectable()
 export class ChatService {
@@ -20,25 +24,30 @@ export class ChatService {
     private readonly globalHistory: GlobalChatHistoryService,
     private readonly transientHistory: TransientChatHistoryService,
     @Inject(REDIS_CLIENT) private readonly redis: Redis,
+    private readonly social: SocialService,
+    private readonly privateChat: PrivateChatService,
+    @InjectDataSource() private readonly db: DataSource,
   ) {}
 
-  async sendChatMessage(characterId: string, channel: string, message: string): Promise<any> {
-    if (channel !== 'global') throw new BadRequestException('Only the Global channel accepts player messages');
-    const text = typeof message === 'string' ? message.trim() : '';
-    if (!text) throw new BadRequestException('Message cannot be empty');
-    if (text.length > 200) throw new BadRequestException('Message cannot exceed 200 characters');
-    if (containsProhibitedLanguage(text)) throw new BadRequestException('PROHIBITED_CHAT_MESSAGE');
+  /** `target`: who a private message is for. `items`: the writer's rows behind the marks in the text. */
+  async sendChatMessage(characterId: string, channel: string, message: string, { target, items: rowIds }: { target?: unknown; items?: unknown } = {}): Promise<any> {
+    if (channel === 'whisper') return this.privateChat.whisper(characterId, message, target, rowIds);
+    if (channel === 'party') return this.privateChat.party(characterId, message, rowIds);
+    if (channel !== 'global') throw new BadRequestException('Only the Global, private and party channels accept player messages');
+    const text = chatText(message);
     const character = await this.characterRepo.findOne({ where: { id: characterId } });
     if (!character) throw new NotFoundException('Character not found');
+    const items = await resolveChatItems(this.db, characterId, text, rowIds);
     // Limit the account rather than the selected Character, so switching Characters cannot bypass the throttle.
     const rateLimitIdentity = String(character.userId ?? character.id);
     const limited = await this.redis.set(`chat:rate:${rateLimitIdentity}`, '1', 'EX', 5, 'NX');
     if (limited !== 'OK') throw new HttpException('You can send one message every five seconds', HttpStatus.TOO_MANY_REQUESTS);
-    const saved = await this.globalHistory.append(character.id, character.name, text);
-    const dto = { id: saved.id, channel: 'global', senderCharacterId: saved.senderCharacterId, username: saved.senderNameSnapshot, message: saved.message, sentAt: new Date(saved.sentAt).toISOString() };
+    const saved = await this.globalHistory.append(character.id, character.name, text, items);
+    const dto = { id: saved.id, channel: 'global', senderCharacterId: saved.senderCharacterId, username: saved.senderNameSnapshot, message: saved.message, sentAt: new Date(saved.sentAt).toISOString(), ...(items.length ? { items } : {}) };
     this.logger.log(`Global chat message accepted character=${character.id} messageId=${saved.id}`);
     try {
-      await this.redis.publish('gateway:chat:global', JSON.stringify(dto));
+      // The gateway leaves out whoever blocked the writer.
+      await this.redis.publish('gateway:chat:global', JSON.stringify({ ...dto, exceptCharacterIds: await this.social.blockersOf(character.id) }));
     } catch (error) {
       this.logger.error(`Global message committed but live fan-out failed: ${error instanceof Error ? error.message : String(error)}`);
     }
@@ -47,9 +56,13 @@ export class ChatService {
 
   async getChatHistory(channel: string, limit = 20, characterId?: string): Promise<any[]> {
     if (channel === 'global') {
-      const [messages, finds] = await Promise.all([this.globalHistory.list(limit), this.redis.lrange('chat:essences', 0, 39).catch(() => [] as string[])]);
-      const rows = messages.map(row => ({ id: row.id, channel: 'global', senderCharacterId: row.senderCharacterId, username: row.senderNameSnapshot, message: row.message, sentAt: new Date(row.sentAt).toISOString() }));
+      const [messages, finds, blocked] = await Promise.all([this.globalHistory.list(limit), this.redis.lrange('chat:essences', 0, 39).catch(() => [] as string[]), characterId ? this.social.blockedBy(characterId) : new Set<string>()]);
+      const rows = messages.filter(row => !row.senderCharacterId || !blocked.has(row.senderCharacterId)).map(row => ({ id: row.id, channel: 'global', senderCharacterId: row.senderCharacterId, username: row.senderNameSnapshot, message: row.message, sentAt: new Date(row.sentAt).toISOString(), ...(row.items?.length ? { items: row.items } : {}) }));
       return [...rows, ...finds.map(row => JSON.parse(row))].sort((a, b) => Date.parse(a.sentAt) - Date.parse(b.sentAt)).slice(-Math.max(1, Math.floor(Number(limit)) || 40));
+    }
+    if (channel === 'whisper' || channel === 'party') {
+      if (!characterId) throw new BadRequestException('Character context is required for private messages');
+      return channel === 'whisper' ? this.privateChat.whispers(characterId) : this.privateChat.partyLines(characterId);
     }
     if (channel === 'crafts') {
       const safe = Math.max(1, Math.min(40, Math.floor(Number(limit) || 40)));
@@ -146,7 +159,7 @@ export class ChatService {
     } catch (error) { this.logger.error(`Event find announcement failed: ${error instanceof Error ? error.message : String(error)}`); }
   }
 
-  async getAvailableChannels(): Promise<any[]> { return ['global', 'journal', 'crafts', 'market']; }
+  async getAvailableChannels(): Promise<any[]> { return ['global', 'whisper', 'party', 'journal', 'crafts', 'market']; }
 
   async mutePlayer(_characterId: string, _playerId: string, _durationMinutes?: number): Promise<void> { throw new BadRequestException('Player mute is not supported'); }
   async unmutePlayer(_characterId: string, _playerId: string): Promise<void> { throw new BadRequestException('Player mute is not supported'); }

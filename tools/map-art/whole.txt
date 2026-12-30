@@ -1,0 +1,24 @@
+Repaint this fantasy world map as one single finished masterpiece, from edge to edge.
+
+The image given is a rough collage. Its LAYOUT is final: keep every region, coast, river, road, building and mountain exactly where it is and at the same size, to the edges of the picture. Its PAINTING is not: it has cut edges, repeated pieces, flat drawn symbols and hard borders between regions. Repaint it all in the very same style (hand-painted digital illustration, crisp ink-like contours, rich colour, high three-quarter view, warm sun from the upper left), as if one master artist had painted it in one session. Soft irregular natural coasts and transitions everywhere: each region melts slowly into the next. No straight edges, no patches, nothing repeated, nothing blurry. Every object clearly drawn and readable.
+
+What each thing must become (percent across, percent down):
+- Caelum (6-13%, 7-17%), the jewel of the map, same small size, bursting with personality: a majestic steampunk walled city leaning on its snowy mountain. Copper and brass domes, tall slender towers, chimneys and pipes puffing white steam, great cogwheels, blue and terracotta roofs, and one large blue and gold banner waving from the highest tower. The waterfall drops from the mountain, crosses the city and leaves by the arched canal gate under the south wall, feeding the river. The city's main gate opens EAST onto the dry wasteland, where a few crooked shacks and market tents stand (14-17%, 10-15%). Open sea above city and mountain.
+- Wastelands (12-18%, 8-31%): dry grey-brown cracked earth, dead trees, coal heaps, bronze veins, no city walls here. It turns gradually into Menace Hills (18-37%, 25-39%): bare red earth, stone needles, dry bushes, one winding road from Caelum's gate through the red hills to the village.
+- Deep blue inlet (25-37%, 23-30%): only water, no mountain in it.
+- Hidden valley (43-49%, 23-38%), closed by cliffs on every side: green grass, and at (46%, 27%) a Stonehenge-like ring of old standing stones with, at its centre, a dark opening in the ground with stone steps climbing out of it.
+- Grey rocky mountains (12-18%, 32-37%), (19-30%, 39-46%) and (25-43%, 54-61%): tall and impossible to cross, forest at their feet.
+- Fishing hamlet with wooden piers on the river (13-17%, 40-46%): keep.
+- At (23%, 48%), on the river's bank: a cave in a rocky outcrop whose entrance is the open mouth of a giant stone serpent, with fangs and eyes, dark inside.
+- Meadows and farms around the red-roofed village (31-55%, 46-62%): each crop lined up with its own fence.
+- Meadow by the bay (37-49%, 62-72%): sugar cane plots, coconut palms and wooden beehives. Its shore is NOT a beach: a low natural bank of tumbled boulders of many sizes, meeting the water.
+- Thin brooks near the eastern wall: keep. One more thin brook, as thin as those and just as natural: it leaves the big river at (21%, 54%), winds south through the forest, beside the village of round huts (16%, 82%), and reaches the pyramid (11%, 97%).
+- Ancient ruins in the forest (7-18%, 54-69%): daylight, but closed, misty, with darker vegetation and small cyan glows.
+- Rainforest with the round-hut village, then, below, the older jungle (7-25%, 84-100%): daylight, but dense, misty, with darker deep-green vegetation, huge buttress-rooted trees. Blended gradually, never a blue or black patch.
+- The pyramid (6-12%, 91-100%): tall and splendid, stepped, with bands and ornaments in lapis blue and gold, a golden temple on top.
+- Golden beaches with coconut palms (25-37%, 70-100%), also at (27%, 73%) on the river's bank and (28%, 96%).
+- Pirate island (43-49%, 84-96%): a rough haven, not cosy: weathered dark timber houses, a small palisade and dock, a moored ship with dark sails, a black flag. A place to trade in, but not to trust.
+- Temple island (50-55%, 94-99%): a small rocky island with an ancient temple of the sea god, white and sea-green marble columns, a trident on top, waves around it. Clear sea around, no cloud over it.
+- The long wall, the bridge, the outpost, the snowy range and the sea of clouds: keep.
+
+No text, letters, labels, grid lines, borders, frames, icons, people or compass.

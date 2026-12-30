@@ -1,5 +1,6 @@
 import { computed, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { ApiService } from '../../core/api.service';
 import { CharacterStore } from '../../core/game.store';
 import { LocaleService } from '../../core/locale.service';
 import { PartyStore, PartyView } from '../../core/party.store';
@@ -20,14 +21,28 @@ describe('PartyPanelComponent', () => {
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({ imports: [PartyPanelComponent], providers: [
-      { provide: PartyStore, useValue: store },
+      { provide: PartyStore, useValue: store }, { provide: ApiService, useValue: {} },
       { provide: CharacterStore, useValue: { character: () => ({ id: 'hero', name: 'Hero' }) } },
       { provide: LocaleService, useValue: { t: (value: string) => value } },
       { provide: UiClockService, useValue: { now: signal(Date.now()) } },
-      { provide: CombatTimersService, useValue: { member: () => [] } },
+      { provide: CombatTimersService, useValue: { member: () => [], own: () => [] } },
       { provide: CharacterFaceService, useValue: { url: () => 'data:image/png;base64,ME' } },
       { provide: PartyFaceService, useValue: { face: (look: unknown) => (look === allyLook ? 'data:image/png;base64,ALLY' : null) } },
     ] }).compileComponents();
+  });
+
+  it('a request to join waits here for whoever asked, by the name of the leader; the leader answers in the popup', () => {
+    party.set(null);
+    const request = { id: 'r', mode: 'request', status: 'offered', inviterId: 'lia', inviterName: 'Lia', candidateId: 'hero', candidateName: 'Hero', expiresAt: '' };
+    (store.invites as any).set([request]);
+    const fixture = TestBed.createComponent(PartyPanelComponent); fixture.detectChanges();
+    const invite = fixture.nativeElement.querySelector('.invite') as HTMLElement;
+    expect(invite.textContent).toContain('Lia');
+    expect(invite.textContent).toContain('Waiting for the leader to answer');
+    expect(Array.from(invite.querySelectorAll('button')).map((button) => button.textContent!.trim())).toEqual(['Cancel']);
+    (store.invites as any).set([{ ...request, inviterId: 'hero', candidateId: 'yuri' }]); fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('.invite')).toBeNull();
+    (store.invites as any).set([]);
   });
 
   it('marks the group Manual or Auto right next to GROUP, on the tab and the header', () => {

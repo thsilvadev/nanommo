@@ -5,6 +5,8 @@ import { RedisModule } from '../../config/redis.module';
 import { MapPresenceService } from './map-presence.service';
 import { OnlinePresenceService } from './online-presence.service';
 import { TownRosterService } from './town-roster.service';
+import { MapPlayersService } from './map-players.service';
+import { WorldPlayersService } from './world-players.service';
 import { DataModule } from '../data/data.module';
 
 @Module({
@@ -13,7 +15,7 @@ import { DataModule } from '../data/data.module';
     RedisModule,
     DataModule,
   ],
-  providers: [MapPresenceService, OnlinePresenceService, TownRosterService],
-  exports: [MapPresenceService, OnlinePresenceService, TownRosterService],
+  providers: [MapPresenceService, MapPlayersService, WorldPlayersService, OnlinePresenceService, TownRosterService],
+  exports: [MapPresenceService, MapPlayersService, WorldPlayersService, OnlinePresenceService, TownRosterService],
 })
 export class PresenceModule {}

@@ -108,7 +108,7 @@ const SECTIONS = {
     ['Staff, solo hunting', [
       ice('ice 37 Caetê 3', 37, 'caete_3', { ...ICE, frost_heart: 3 }), ice('ice 37 Caetê 3, no Frost Heart', 37, 'caete_3', ICE),
       ice('fire 37 Caetê 3', 37, 'caete_3', { fire_ball: 5, fire_blast: 5, blink: 2, fire_wall: 2 }),
-      ice('ice 49 Kwaiouá 7', 49, 'kwaioua_forest_7', { ...ICE, frost_heart: 5 }), ice('ice 49 Kwaiouá 7, Blizzard 4', 49, 'kwaioua_forest_7', { ...ICE, frost_heart: 5, blizzard: 4 }),
+      ice('ice 49 Kwaiouá 6', 49, 'kwaioua_forest_6', { ...ICE, frost_heart: 5 }), ice('ice 49 Kwaiouá 6, Blizzard 4', 49, 'kwaioua_forest_6', { ...ICE, frost_heart: 5, blizzard: 4 }),
     ], ['xp', 'deaths', 'potions', 'fights'], 'Prototype: ice 37 23k and 5 deaths, fire 37 14k and 12 deaths, 49 from 25k to 30k with Blizzard.'],
     ['Staff 45, one fight against two foes', [['rootboundbrute', 'rootboundbrute'], ['flamingtreant', 'kwaiouaranger'], ['kwaiouaranger', 'venomviper']].flatMap((foes) => [0, 4].map((blizzard) =>
       fight(`${foes.join(' + ')}, Blizzard ${blizzard}`, 45, foes, { ...ICE, frost_heart: 5, ...(blizzard ? { blizzard } : {}) }))), ['wins', 'seconds', 'blasts'], 'Prototype: 37 -> 17 s, 92 -> 57 s, 55 -> 52 s.'],
@@ -125,7 +125,7 @@ const SECTIONS = {
       [0, 5].map((rank) => fight(`${level} against ${foes.join(' + ')}, rank ${rank}`, level, foes, VANISH(rank), { name: 'dagger:assassin', fights: 200 }))), ['wins', 'fights', 'seconds'], 'Where rank 0 wins none, rank 5 must win none.'],
   ],
   freeze: () => [
-    ["Ice Bolt's Freeze, solo hunting", [[37, 'caete_3', 3], [45, 'kwaioua_forest_4', 5]].flatMap(([level, map, frost_heart]) => [[{ ...ICE, frost_heart }, 'ice'], [KITE[level], 'ice and Blink']].flatMap(([ranks, label]) => FREEZE_PAGES.map(([page, use]) =>
+    ["Ice Bolt's Freeze, solo hunting", [[37, 'caete_3', 3], [45, 'kwaioua_forest_3', 5]].flatMap(([level, map, frost_heart]) => [[{ ...ICE, frost_heart }, 'ice'], [KITE[level], 'ice and Blink']].flatMap(([ranks, label]) => FREEZE_PAGES.map(([page, use]) =>
       ice(`${level} ${label}, ${use}`, level, map, ranks, { page })))), ['xp', 'deaths', 'maxFreeze', 'freeze3', 'fireBalls', 'melted', 'fights', 'meleeBlows'], 'freeze3: share of the fight with 3 stacks on the foe. melted: stacks spent by Fire Ball.'],
     ["Ice Bolt's Freeze against one melee foe, the last four 10 levels above", [[37, 'mirageStalker'], [45, 'sacredforestguardian'], [35, 'mirageStalker'], [35, 'arcanewisp'], [40, 'sacredforestguardian'], [45, 'aramaianwarden']].flatMap(([level, foe]) =>
       [[{ ...ICE, frost_heart: { 35: 2, 37: 3, 40: 4, 45: 5 }[level] }, 'ice'], [KITE[level], 'ice and Blink']].flatMap(([ranks, label]) => FREEZE_PAGES.map(([page, use]) =>

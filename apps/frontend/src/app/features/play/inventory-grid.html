@@ -37,6 +37,7 @@
                         <button type="button" *ngIf="canSplit(it)" (click)="openSplitModal(it)">{{locale.t('Split stack')}}</button>
                         <button type="button" *ngIf="townItemActions(it) && vendor.firstVendor()" (click)="sellFromMenu(it)">{{locale.t('Sell')}}</button>
                         <button type="button" *ngIf="townItemActions(it) && vendor.storageNpc()" (click)="storeFromMenu(it)">{{locale.t('Store')}}</button>
+                        <button type="button" *ngIf="draft.onScreen()" (click)="showInChat(it)">{{locale.t('Show in chat')}}</button>
                     </div>
                 </ng-template>
             </div>

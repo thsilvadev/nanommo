@@ -63,7 +63,7 @@ export class NotificationMessagesComponent implements OnInit, OnDestroy {
     this.subscriptions.push(this.socket.on<any>('chat:journal').subscribe(row => {
       if (row?.severity === 'error' && typeof row.message === 'string') this.pushLower(String(row.id ?? `lower-${++this.sequence}`), this.locale.journalText(row.message));
     }));
-    this.subscriptions.push(this.chatNotices.notices$.subscribe(notice => this.pushLower(`local-${++this.sequence}`, notice.message)));
+    this.subscriptions.push(this.chatNotices.notices$.subscribe(notice => (notice.severity === 'error' ? this.pushLower(`local-${++this.sequence}`, notice.message) : this.pushUpper(`local-${++this.sequence}`, notice.message))));
   }
 
   ngOnDestroy(): void {

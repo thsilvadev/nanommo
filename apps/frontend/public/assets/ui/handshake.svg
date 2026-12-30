@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <g stroke="#2b1a0d" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round">
+    <!-- The hand from the left: its fingers close under the other one -->
+    <path fill="#e2b877" d="M13 20 L25 18.5 L34 22 L50 36.5 C52.5 39 50 42.5 47 41 C49 44 45.5 47.3 42.5 45 C43.5 48.5 39.5 50.8 37 48.3 C37 51.5 33 52.8 30.5 50.5 L17 39.5 L13 39.5 Z"/>
+    <!-- The hand from the right, over it, the thumb on top -->
+    <path fill="#f6dfb4" d="M51 20 L40 17 C36.5 16.2 33.5 17 31 19.2 L22.5 27 C19.5 30 23 34.3 26.8 32.2 L34 28.3 L49.5 40 L51 39.5 Z"/>
+    <path fill="#7d3b35" d="M2.5 17.5 L13 16 L15.5 42 L4.5 44 Z"/>
+    <path fill="#3e5f7d" d="M61.5 17.5 L51 16 L48.5 42 L59.5 44 Z"/>
+  </g>
+  <!-- Engraving: the fingers, and the shade in short strokes -->
+  <g fill="none" stroke="#2b1a0d" stroke-linecap="round">
+    <path stroke-width="1.7" d="M47 41 L39.5 34.5 M42.5 45 L34.5 38.3 M37 48.3 L30 42.3"/>
+    <path stroke-width="1" opacity=".75" d="M17 24 L22 23.3 M17 27 L20.5 26.5 M17.3 30 L20 29.7 M17.6 33 L21 33 M18.5 36 L23.5 36.6 M22 39.5 L27 41 M37.5 20 L46.5 22.3 M39 23 L47 25 M40.5 26 L47 27.7 M42 29 L47 30.3 M43.8 32 L47 32.9 M29 22.8 L33 20.3 M27 25.3 L31.5 23"/>
+    <path stroke-width="1" opacity=".6" stroke="#f3d9a6" d="M6 21 L7.8 41 M9.5 20.5 L11.5 40.5 M58 21 L56.2 41 M54.5 20.5 L52.5 40.5"/>
+  </g>
+</svg>

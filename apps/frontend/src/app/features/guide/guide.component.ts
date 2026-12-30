@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 import { Router } from '@angular/router';
 import { TOWN_MAP_ID } from '@nanommo/shared';
+import { GAME_WINDOWS } from '../../core/game-windows.store';
 import { CharacterStore } from '../../core/game.store';
 import { LocaleService } from '../../core/locale.service';
 import { FirstTrip } from '../play/first-trip';
@@ -26,7 +27,7 @@ import { GUIDE } from './guide-content';
             @for (topic of group.topics; track topic[0][0]) {
               <details>
                 <summary>{{ topic[0][language()] }}</summary>
-                <p>{{ topic[1][language()] }}</p>
+                <p>{{ text(topic[1][language()]) }}</p>
               </details>
             }
           </section>
@@ -45,13 +46,17 @@ import { GUIDE } from './guide-content';
     h2 { color: #e6c084; font: 1.25rem Georgia, serif; margin: 1.2rem 0 .45rem; }
     details { border-bottom: 1px solid #594633; }
     summary { cursor: pointer; padding: .55rem .2rem; line-height: 1.25; }
-    details p { margin: 0 .2rem .7rem 1.2rem; font-size: .9rem; line-height: 1.5; }
+    details p { margin: 0 .2rem .7rem 1.2rem; font-size: .9rem; line-height: 1.5; white-space: pre-line; }
   `],
 })
 export class GuideComponent {
   protected readonly locale = inject(LocaleService);
   protected readonly language = computed(() => this.locale.locale() === 'pt-BR' ? 1 : 0);
   protected readonly groups = GUIDE;
+  /** The windows and their keys, from the windows themselves. */
+  private readonly windowKeys = computed(() => this.windows.map((def) => `${this.locale.t(def.button ?? def.title)} (${def.key.toUpperCase()})`).join(', '));
+  protected text(answer: string): string { return answer.replace('{windows}', this.windowKeys()); }
+  private readonly windows = inject(GAME_WINDOWS);
   private readonly character = inject(CharacterStore);
   private readonly trip = inject(FirstTrip);
   private readonly router = inject(Router);

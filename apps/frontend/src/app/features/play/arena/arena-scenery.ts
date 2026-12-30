@@ -17,7 +17,7 @@ const CROSSFADE_MS = 600;
 /** Ground tile size in metres (one 512 px texture). */
 const GROUND_TILE_M = 7;
 /** How much each region's ground rises behind and in front of the grid (0: flat). */
-const RELIEF: Record<ArenaRegionId, number> = {
+export const ARENA_RELIEF: Record<ArenaRegionId, number> = {
   green_grounds: 1, menace_hills: 1.5, kwaioua_forest: 1.1, wastelands: 1.2, caete: 0.9, forest_ruins: 1, ipora_beach: 0.6, gods_bridge: 0,
 };
 
@@ -121,6 +121,8 @@ export class ArenaScenery {
   private wanted: ArenaRegionId | null = null;
   /** Metres walked so far (drives every layer's texture offset). */
   private walked = 0;
+  /** The ground slid this far to the left under everything that stands in the scene. */
+  get walkedM(): number { return this.walked; }
   /** The set whose textures build() is creating (they count themselves into its `pending`). */
   private building: LayerSet | null = null;
 
@@ -366,7 +368,7 @@ export class ArenaScenery {
     const centreZ = bridge ? (DECK_BACK_Z + 40) / 2 : -depth / 2 + 40;
     const ground = this.texture(assets.ground, size.w / GROUND_TILE_M, size.d / GROUND_TILE_M);
     const groundMaterial = new THREE.MeshLambertMaterial({ map: ground, color: arenaLight(region).groundTint ?? '#ffffff', transparent: !!this.current, opacity: this.current ? 0 : 1 });
-    terrainShader(groundMaterial, set.travel, RELIEF[region] ?? 1, centreZ, arenaShore(region), arenaLight(region).groundRecolor, arenaLight(region).meadow, arenaTreeShadows(region));
+    terrainShader(groundMaterial, set.travel, ARENA_RELIEF[region] ?? 1, centreZ, arenaShore(region), arenaLight(region).groundRecolor, arenaLight(region).meadow, arenaTreeShadows(region));
     const geometry = new THREE.PlaneGeometry(size.w, size.d, size.w, size.d);
     this.geometries.push(geometry);
     const plane = new THREE.Mesh(geometry, groundMaterial);
@@ -376,7 +378,7 @@ export class ArenaScenery {
     plane.frustumCulled = false;
     group.add(plane);
     // Without a near layer nothing bounds the props: behind the far layer they go behind its opaque wall of trees.
-    set.props = new ArenaProps(region, RELIEF[region] ?? 1, arenaHasNearLayer(region) ? ARENA_NEAR_LAYER_DISTANCE_M : Infinity);
+    set.props = new ArenaProps(region, ARENA_RELIEF[region] ?? 1, arenaHasNearLayer(region) ? ARENA_NEAR_LAYER_DISTANCE_M : Infinity);
     // The modelled props download with the textures: the region is ready once they are in.
     set.pending++;
     void set.props.loaded.then(() => { set.pending = Math.max(0, set.pending - 1); });

@@ -54,13 +54,13 @@ describe('MapBoard controls and GM destination access', () => {
         const bag = viewport.querySelector('app-window-button button') as HTMLButtonElement, box = bag.getBoundingClientRect();
         expect([box.width, box.height]).toEqual([40, 40]);
         const column = Array.from(viewport.querySelectorAll('app-window-button button')).map((button) => button.getBoundingClientRect());
-        expect(column.length).toBe(6);
-        const two = window.innerHeight <= 710; // a low browser window: two columns, or they would run under the chat
+        expect(column.length).toBe(7);
+        const two = window.innerHeight <= 755; // a low browser window: two columns, or they would run under the chat
         for (const [i, b] of column.entries()) {
           expect(b.top).withContext('button ' + i).toBeGreaterThan(i < (two ? 2 : 1) ? rect.bottom : column[i - (two ? 2 : 1)].bottom);
           if (!two) expect(Math.abs((b.left + b.right) / 2 - (rect.left + rect.right) / 2)).toBeLessThan(1);
         }
-        expect(column[5].bottom - bounds.top).toBeLessThan(two ? 260 : 410);
+        expect(column[6].bottom - bounds.top).toBeLessThan(two ? 310 : 460);
         expect(viewport.querySelectorAll('app-window-button .dot').length).toBe(0);
         character.update((c) => ({ ...c, unspentAttributePoints: 1 })); fixture.detectChanges();
         expect(viewport.querySelectorAll('app-window-button .dot').length).toBe(1);
@@ -68,7 +68,7 @@ describe('MapBoard controls and GM destination access', () => {
         expect(dotted.getAttribute('aria-label')).toBe('Character (C). You have points to spend');
         expect(bag.getAttribute('aria-label')).toBe('Backpack (B)');
         expect(Array.from(viewport.querySelectorAll('app-window-button button')).map((button) => button.getAttribute('aria-label')!.replace(/\. .*/, '')))
-          .toEqual(['Backpack (B)', 'Character (C)', 'Mastery (S)', 'Professions (P)', 'Quests (Q)', 'Emblems (E)']);
+          .toEqual(['Backpack (B)', 'Character (C)', 'Mastery (S)', 'Professions (P)', 'Quests (Q)', 'Emblems (E)', 'Friends (F)']);
         expect(bag.getAttribute('aria-pressed')).toBe('true');
         bag.click(); fixture.detectChanges();
         expect(windows.isOpen('inventory')).toBeFalse();

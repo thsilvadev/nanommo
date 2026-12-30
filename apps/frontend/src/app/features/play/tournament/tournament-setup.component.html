@@ -8,7 +8,7 @@
     <div class="lock-area">
       <span class="save-status" role="status" [attr.data-status]="saveStatus">{{locale.t(saveLabel())}}</span>
       @if (state.preparation; as prep) {
-        <span class="phase-clock">{{locale.t('Preparation')}} · {{seconds(prep.deadline)}} s</span>
+        <app-tournament-countdown class="compact" [label]="locale.t('Preparation')" [deadline]="prep.deadline" [clock]="serverClock" />
       }
       @let unavailable = unavailableGambitRows();
       <button type="button" class="padlock" [class.ready]="inPreparation && !locked" [class.locked]="locked"

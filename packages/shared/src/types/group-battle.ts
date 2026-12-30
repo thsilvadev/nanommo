@@ -47,6 +47,7 @@ export interface CombatEffectDefinition {
   areaStatus?: 'target' | 'all';
   /** Damage: each stack of this status on the target adds `consumeBonusPerStack` (0.1: +10%), and they are all spent. */
   consumeStatus?: string; consumeBonusPerStack?: number;
+  /** Violent Shot: ticks of Stun on whoever takes the hit, moved or not. */ miniStunTicks?: number;
   /** Or the stacks are the whole blow: this share of ATK for each one, and the line is skipped without any. */
   atkMultiplierPerStackByRank?: number[];
   /** `ground_wall`: how long it stands, and how far it throws a foe back. Its damage: `matkMultiplier` and `flatPerRank`. */

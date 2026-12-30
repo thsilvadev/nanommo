@@ -18,6 +18,8 @@ function createFakeRedis(now = () => Date.now()) {
       return 'OK';
     },
     async get(key) { await tick(); alive(key); return strings.get(key) ?? null; },
+    async setex(key, seconds, value) { return redis.set(key, value, 'EX', seconds); },
+    async mget(...keys) { await tick(); return keys.flat().map((key) => { alive(key); return strings.get(key) ?? null; }); },
     async del(...keys) { await tick(); let n = 0; for (const k of keys.flat()) { n += strings.delete(k) || hashes.delete(k) || lists.delete(k) ? 1 : 0; } return n; },
     async expire(key, seconds) { await tick(); expiries.set(key, now() + seconds * 1000); return 1; },
     async incrby(key, by) { await tick(); alive(key); const v = Number(strings.get(key) ?? 0) + Number(by); strings.set(key, String(v)); return v; },
@@ -36,6 +38,8 @@ function createFakeRedis(now = () => Date.now()) {
     async smembers(key) { await tick(); return [...(sets.get(key) ?? [])]; },
     async pexpire(key, ms) { await tick(); expiries.set(key, now() + Number(ms)); return 1; },
     async sismember(key, member) { await tick(); return sets.get(key)?.has(String(member)) ? 1 : 0; },
+    /** Only the compare-and-delete script of PopupLockService. */
+    async eval(script, _keys, key, value) { await tick(); if (!/GET.*DEL/s.test(script)) throw new Error('unknown script'); alive(key); if (strings.get(key) !== value) return 0; strings.delete(key); expiries.delete(key); return 1; },
     async publish(channel, message) { await tick(); published.push({ channel, payload: JSON.parse(message) }); return 1; },
     multi() {
       const ops = [];

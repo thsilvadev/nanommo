@@ -1073,7 +1073,7 @@ A second monster (the raider), never stronger than the main one, sometimes joins
 | Menace Hills 3 | Dire Wolf + another Dire Wolf |
 | Wastelands 1 | Ridgebreaker + Sand Scorpion |
 | Wastelands 2 | Bandit + Dire Wolf |
-| Kwaiouá Forest 7 | Kwaiouá Ranger + Venom Viper |
+| Kwaiouá Forest 6 | Kwaiouá Ranger + Venom Viper |
 | Caetê 0 | Moonleaf Arcanist + Giant Spider |
 | Caetê 1 | Aramaian Warden + Kwaiouá Ranger; Sacred Forest Guardian + Rootbound Brute |
 | Forest Ruins 3 | Broken Sentinel + Arcane Wisp |
@@ -1104,11 +1104,11 @@ Menace Hills 3 (14) → God's Bridge (18) → Wastelands 0 (21) → Iporá (25) 
 | Kwaiouá Forest 0 | 27 | Giant Carapanã 45, Giant Spider 35, Venom Viper 20 | passage |
 | Kwaiouá Forest 2 | 29 | Rootbound Brute 40, Giant Carapanã 30, Giant Spider 30 | passage |
 | Kwaiouá Forest 1 | 33 | Rootbound Brute 40, Kwaiouá Ranger 25, Giant Carapanã 20, Venom Viper 15 |  |
-| Kwaiouá Forest 6 | 36 | Rootbound Brute 35, Kwaiouá Ranger 35, Giant Mantis 30 |  |
-| Caetê 5 | 38 | Flaming Treant 35, Kwaiouá Ranger 35, Rootbound Brute 30 | passage (cost) |
+| Kwaiouá Forest 5 | 36 | Rootbound Brute 35, Kwaiouá Ranger 35, Giant Mantis 30 |  |
+| Iporá Beach 3 | 38 | Flaming Treant 35, Kwaiouá Ranger 35, Rootbound Brute 30 | passage (cost) |
 | Caetê 3 | 41 | Moonleaf Arcanist 40, Flaming Treant 35, Kwaiouá Ranger 25 |  |
-| Kwaiouá Forest 7 | 45 | Flaming Treant 35, Arcane Wisp 22.1, Kwaiouá Ranger 16.9, Venom Viper 13, Rootbound Brute 13 |  |
-| Kwaiouá Forest 4 | 45 | Flaming Treant 30, Arcane Wisp 22.4, Kwaiouá Ranger 22.4, Venom Viper 11.2, Rootbound Brute 14 |  |
+| Kwaiouá Forest 6 | 45 | Flaming Treant 35, Arcane Wisp 22.1, Kwaiouá Ranger 16.9, Venom Viper 13, Rootbound Brute 13 |  |
+| Kwaiouá Forest 3 | 45 | Flaming Treant 30, Arcane Wisp 22.4, Kwaiouá Ranger 22.4, Venom Viper 11.2, Rootbound Brute 14 |  |
 
 - The Bandit (18) takes the toll of the bridge, and is also in Wastelands 2. The Saltfang Crab (25) rules the beach and stays peaceful: it never stops who gathers or passes by.
 - The Giant Carapanã lives in the forest, not in the Wastelands; the Venom Viper lives in both.
@@ -1143,7 +1143,7 @@ A `vendor` capability owns the existing vendor inventory and BUY/SELL behavior. 
 
 NPC dialogue choices are client intents only. The backend re-evaluates character/inventory conditions and applies inventory/character effects atomically in Town. Effects may add/remove inventory items or apply a transient consumable effect immediately without persisting a temporary item. Town-only NPC endpoints and interactions require the canonical physical location boundary `currentMapId = map_town` with `pendingMapTransition = null`; stale `status = town` alone is insufficient. If a Town return is still pending, NPC access remains rejected until Town is finalized.
 
-The Town right Info Panel uses one generic NPC selector. Capability renderers are stacked in deterministic order: vendor/inventory first, dialogue/quest actions below it. This allows a future NPC to expose multiple capabilities without creating another UI or service architecture.
+The Town right Info Panel uses one generic NPC selector. Capability renderers (shop, sale, crafting, services) are stacked in deterministic order, in place from the moment the NPC is chosen. What the NPC says and the answers are not in the panel: see "NPC conversation box" below. Choosing an NPC in the selector walks the Character up to them, as clicking them does. This allows a future NPC to expose multiple capabilities without creating another UI or service architecture.
 
 ### 12.1.2 Father Marcelus
 
@@ -1169,13 +1169,21 @@ Not-hungry branch: "I'm fine, prayer. Came to get blessed for battle." → "The 
 
 15–40-slot account-expanded personal storage, available only while the character is settled in a canonical `type: town` map with `status = town` and `pendingMapTransition = null`. The canonical Storage NPC has a data-driven, non-empty monologue that may be localized and edited in `npc_catalog.json`. Transfers are explicit, transactional, row-ID-based whole-stack operations. A stack merges only if its complete quantity and instanceData-compatible state fit one destination stack; otherwise it needs a free slot. On failure the source and destination remain unchanged. Drag/drop and double-click deposit/withdraw stacks; outside Storage selection, Inventory double-click retains its consumable/equipment behavior. Warehouse rows are never a generic overflow destination.
 
-### 12.3 Chat — Global history and private Idle Journal
+### 12.3 Chat, friends and blocked players
 
-- The only player-send channel in this release is **Global**. Town, Party, Whisper, and other player-send channels are not active. The old floating drawer is retired; the combined Global/Idle Journal view lives below the Grind map.
+- Players write in three channels: **Global**, **private** (`/pm Name message`, `/r message` to answer the last one: it turns into `/pm Name` while typing, so whoever writes meanwhile does not take the answer) and **group** (Global | Group beside the field, only while in a party, AutoParty included). Leaving the party goes back to Global, and a line already written for the group waits for a second Enter. Town and guild channels do not exist.
+- Private messages reach the two players and need the other one online: nothing is kept for later delivery. Private and group lines live only in Redis (40 lines, 7 days, `chat:whisper:<characterId>` and `chat:party:<partyId>`); a member reads the group's lines sent since they joined. One line a second in each, by account; Global keeps its own limit.
+- **An item in a line:** Ctrl+click (bag or worn) or "Show in chat" puts `[Name]` in the text, up to 3. The client sends marks (`[[0]]`) and row ids; the server checks that the rows belong to the writer and stores a copy (`itemId`, `instanceData`) with the line, which later sales or refining do not change. Shift+click splits a stack.
+- **Reading:** scrolled up, nothing moves the list, System errors included; "new messages ↓" shows instead, and up to 200 lines per channel stay while reading (40 otherwise).
+- **Friends** (window F): up to 100, by request and acceptance; level, main weapon, map and online state. **Blocked:** up to 200, by `/block`, the window or the player's card in town. Whoever blocks no longer receives or reads what the other writes, in any channel or history; the friendship and any open invitation between the two end; AutoParty never pairs them. The blocked one is not told: invitations answer "busy", private messages "offline". Craft, essence and Market announcements are not filtered.
+- **One invitation at a time on a player's screen:** group invites and friend requests share a 60 s lock (`popup:<characterId>`), freed by the answer. Anyone else reads that the player is busy. AutoParty shows no popup and does not use it.
+- **Players on this map:** the button beside the map button shows how many are on the map, the player included; alone, it is off. It opens the list (`GET /maps/current/players`: the character's own map only, up to 100, without whoever the player blocked), online first and a group side by side, with level, weapon, a private message and an invitation. It reads again when the map's count changes and every 10 s while open. Nobody can watch another player's battle.
+- **Asking to join a group:** the invitation button on somebody already in a group asks its **leader**, who has 60 s to answer (`POST /party/requests`, a `party_invites` row with `mode = 'request'`: the leader is the inviter and is who answers). Same map, leader online, at most five. If the leader changes or leaves the map, or whoever asked joins another group, the request is cancelled and they are told.
+- The old floating drawer is retired; the combined Global/Idle Journal view lives below the Grind map.
 - Global messages are durable in PostgreSQL (`global_chat_messages`) with a stable UUID, nullable sender-character relation (`ON DELETE SET NULL`), sender-name snapshot, plain-text message (maximum 200 characters), and server timestamp. Sending is accepted only after persistence and retention trimming; Redis pub/sub fans the accepted DTO out to all API instances. A fan-out failure is logged and history can be reloaded from PostgreSQL.
 - `CHAT_HISTORY_RETENTION_LIMIT` defaults to 40 only when absent; any supplied value must be a positive safe integer. PostgreSQL inserts plus trimming are serialized by a transaction-scoped advisory lock, keeping only the newest configured rows. Redis-backed transient histories use the same retention limit. Global rate limiting uses an atomic Redis `SET NX EX` key per authenticated account (derived from its Character) and allows one accepted message every five seconds. Empty/overlong text and every non-Global send channel are rejected server-side.
 - The **System** feed (internally the Idle Journal) is character-scoped transient activity history kept only in Redis, not PostgreSQL. Its bounded list and pub/sub channel include the authenticated Character ID; another Character must never be able to read or subscribe to it. Redis loss/flush can lose System history. Journal records are generated by committed server-side outcomes for actual material awards, skipped non-aggressive encounter candidates, successful pre-combat dodges, successful in-battle FLEE, committed theft, committed food consumption, and blocked Town-to-Grind attempts caused by hunger. Hunger-block messages carry error severity and render red; normal System events render green. When any incoming System row has `severity = error`, the client automatically enables System and scrolls the chat to the newest message, even if System was disabled or the user had scrolled up. Activating a channel and changing the chat text-size level with plus/minus also scrolls to the bottom. Gathering queue generation may precompute a seeded encounter decision, while Traveling resolves encounters in `MapService.advanceTravel`; both paths publish each pass-by/dodge message through a delayed `idle-journal-precombat` server job at the encounter's projected boundary, not when the decision is computed. Traveling must emit the same System message for both skipped non-aggressive monsters and successful aggressive pre-combat FLEE rolls. A due event is suppressed if the Character has changed map/activity before that time. The displayed timestamp is server-assigned when the event is published.
-- The Grind chat retains up to 40 Global and 40 System rows independently on the client and merges them by server timestamp. With System enabled, the visible timeline shows the latest 40 combined rows; with System disabled, it shows the latest 40 Global rows. It offers scrolling, a single-line Enter/Send composer, and three persisted local text-size levels (default fits about six rows, then five, then four); plus/minus controls cannot go beyond the smallest/largest level. It stores the System visibility and text-size preferences locally. The **System** toggle is enabled by default and hides rather than stops collection. System rows have no sender label; the message's green/red styling identifies them. Plain Angular interpolation renders all chat text as text. Global message sending uses authenticated Socket.IO `/game` `chat:send` and requires a valid server acknowledgment DTO before the client displays the message or clears the draft. History is loaded by authenticated REST endpoints; REST JWT account IDs are explicitly resolved to their Character IDs for private System history, and failure to load one history does not discard the other.
+- The Grind chat retains up to 40 rows of each channel on the client and merges them by server timestamp. With System enabled, the visible timeline shows the latest 40 combined rows; with System disabled, it shows the latest 40 Global rows. It offers scrolling, a single-line Enter/Send composer, and three persisted local text-size levels (default fits about six rows, then five, then four); plus/minus controls cannot go beyond the smallest/largest level. It stores the System visibility and text-size preferences locally. The **System** toggle is enabled by default and hides rather than stops collection. System rows have no sender label; the message's green/red styling identifies them. Plain Angular interpolation renders all chat text as text. Global message sending uses authenticated Socket.IO `/game` `chat:send` and requires a valid server acknowledgment DTO before the client displays the message or clears the draft. History is loaded by authenticated REST endpoints; REST JWT account IDs are explicitly resolved to their Character IDs for private System history, and failure to load one history does not discard the other.
 - Legacy mute/report endpoints are not functional moderation features in this release; the service rejects unsupported operations. Do not treat the older §12.3 requirements for Town chat, automatic mute, or presence counters as implemented by this change.
 ---
 
@@ -1859,7 +1867,7 @@ During Gathering, each aggressive candidate uses the deterministic pre-combat FL
 
 Mutant Bee's `monster_skill_sting` costs 30 SP, has a 4-tick (two-second) cast and 30-tick (15-second) cooldown, and applies Tip of Pain to itself. The next physical basic-attack attempt doubles raw ATK before normal hit resolution and mitigation, consumes the buff even on a miss, and applies 20-tick (10-second) Disarm only on a successful hit. The shared simulator records the status application, empowerment and consumption in the event timeline.
 
-Regional Gathering pools follow the current Green Grounds numbering: Green Grounds 0 (Wheat/Milk 50/50), 1 (Cabbage/Carrot/Honeycomb 40/40/20), 2 (Cabbage/Carrot 50/50; formerly Green Grounds 3), 3 (Wheat 100; formerly Green Grounds 4), 4 (Sugar/Honeycomb 80/20; formerly Green Grounds 5), and 5 (Sugar 100; formerly Green Grounds 6); Menace Hills 0, 1 and 3 (Wild Blueberries 100 each), Menace Hills 2 and Wastelands 0, 1 and 2 (Bronze Ore 100 each); Iporá Beach 0 and 1 (Cooking Oil 100 each); and every Kwaiouá Forest, Forest Ruins and Caetê map (Herbs 100 each). Maps without an approved material assignment omit `gatheringPool`; a completed cycle without a pool still advances/resets but awards nothing and does not emit a gathered-item journal line. Meat is never gathered, and Honeycomb appears only on Green Grounds 1 and 4.
+Regional Gathering pools follow the current Green Grounds numbering: Green Grounds 0 (Wheat/Milk 50/50), 1 (Cabbage/Carrot/Honeycomb 40/40/20), 2 (Cabbage/Carrot 50/50; formerly Green Grounds 3), 3 (Wheat 100; formerly Green Grounds 4), 4 (Sugar/Honeycomb 80/20; formerly Green Grounds 5), and 5 (Sugar 100; formerly Green Grounds 6); Menace Hills 0, 1 and 3 (Wild Blueberries 100 each), Menace Hills 2 and Wastelands 0, 1 and 2 (Bronze Ore 100 each); Iporá Beach 0 and 1 (Cooking Oil 100 each); Iporá Beach 2 (Herbs 64, Ironshroom 11, Cooking Oil 25), 3 (Herbs 75, Cooking Oil 25) and 4 (Herbs 67, Sapupema Leaf 8, Cooking Oil 25), which were Kwaiouá Forest 3, Caetê 5 and Caetê 7 until 2026-12-29; and every Kwaiouá Forest, Forest Ruins and Caetê map (Herbs 100 each). Maps without an approved material assignment omit `gatheringPool`; a completed cycle without a pool still advances/resets but awards nothing and does not emit a gathered-item journal line. Meat is never gathered, and Honeycomb appears only on Green Grounds 1 and 4.
 
 ## Cooking and Character Professions — 2026-10-22
 
@@ -1877,7 +1885,48 @@ Quest turn-in verifies the configured Town NPC, expiry, objectives, delivered or
 
 Successful battle resolution updates configured kill objectives and makes an independent deterministic quest-drop roll inside its existing transaction. Each authoritative Gathering cycle similarly evaluates independent configured quest bonuses before the ordinary pool is processed; it does not alter normal Gathering output. These generic objective handlers are available for future data-authored quests, but no Gathering-bonus or quest-monster-drop objective is currently enabled in `quests.json`. Current live content is Cecilia's non-repeatable 20 Slime Gel + 20 Bat Wings + 10 Thorn Barks quest. The Quests window (Q) shows them, and the existing Town NPC panel displays individual offer/action/turn-in buttons. No database migration, live data mutation, or deployment was performed during the apply.
 
+### World map art — 2026-12-30
+
+- One square is one place: `tools/map-art/cells.json` says what each of the 195 is and whether one can pass. The whole art was drawn from scratch over those positions, as one digital painting under one daylight. Squares nobody can enter are plain barriers: rock, sea or the wall. No region is a patch of another colour: Forest Ruins and Caetê are in daylight too, only denser, darker green and misty. What is gathered in a square shows as a small detail (wheat, sugar cane, beehives, berries).
+- One river: it is born on the snowy mountain beside Caelum, crosses the city, leaves by a canal under the south wall and runs to God's Bridge. A strip of land keeps it apart from the open sea. A thin brook leaves it and passes by Kwaiouá Taba to Ancient Aramaia City.
+- Caelum is a steampunk capital (copper domes, cogwheels, steam, a waving banner); its gate opens onto Wastelands 2.
+- Drawn, not yet in the game: a cave shaped as a serpent's mouth (-4,0) and a sea god's temple (1,-6), both dungeons; a pirate island, fit to trade in but not to trust (0,-5); a stone circle with a stairway out of the ground (0,3), in a valley closed on every side, for whoever can walk through walls.
+- Close up (the same zoom that shows the people), each square on the screen that I have already found gets a picture six times sharper (918 px). The whole map stays underneath until it loads, and if it fails.
+
+### Other players in the arena — 2026-12-30
+
+- Every 20 to 40 s somebody who is on the same map runs by behind the fight, with their body, gear and name; a group runs together, up to 3 (1 on a machine that already lowered its resolution). Offline characters too.
+- Who, when and from which side come from the map and the clock: two players on the same map see the same person. My own group and whoever I blocked never pass.
+- Clicking somebody online opens the card (private message, group, friend, block); a fighter in front of them takes the click. Offline: nothing.
+- They are scenery: always behind the fighters, no shadow, names under the fighters' bars, never in the tournament. If the fight stays under 26 frames a second for 3 s, nobody new comes for a minute. With the camera turned so far along the strip that it has no near edge, nobody runs: they never appear or vanish inside the picture. Whoever I block disappears at once.
+- Settings, "Other players in the arena": on by default, kept in the browser. Off, nothing is read.
+
+### Players on the world map — 2026-12-30
+
+| Zoom | What shows | Click |
+|---|---|---|
+| Up to 0.8 | the map | travels |
+| Up to 2 | on each map with people, a pin with up to 3 online faces and "+N" for everybody else; only offline people: small dots and the number | a pin comes closer; the ground travels |
+| Above 2 (a small canvas, which zooms less: from 85% of its limit) | a white dot per character, strolling, groups together; online ones with their face | a face opens the card (private message, friend, block); the ground travels |
+
+- The map opens at zoom 1 and goes from 0.5 until one map almost fills the canvas (wheel, or two fingers).
+- Only explored maps, decided by the server (`GET /world/players`). Players I blocked are neither shown nor counted; I am not on my own list. Whoever blocked me is offline to me, here and in the list of my map, as in a private message.
+- Per map at most 50 faces and 150 dots; the total is always real. Offline characters are a number, without a name.
+- Read on opening the map and every 15 s, only while people are showing. The server reads each map once every 10 s for everybody.
+- Dot positions are decoration. No invitation here: a group still asks for the same map.
+
+### NPC conversation box — 2026-12-29
+
+- **Where:** over the town, centred at the bottom, above the chat (open or closed). Choosing an NPC in the side panel opens the town view from any page. The answers are a column to its right, or below it when the canvas is narrow. A long line scrolls inside the box.
+- **Line:** the quest's, else the dialogue's, else the greeting. One letter every 24 ms, starting over for each NPC chosen. Item and place names are highlighted.
+- **Answers:** quest actions first, then the dialogue's choices. They show dimmed while the NPC speaks and work once the line ends. Brewing, crafting, cooking and the shop stay in the side panel.
+- **Keys:** a click or Space completes the line; arrows and Enter choose; Esc ends. No key acts while the player is writing. With nothing to answer, Enter goes to the chat.
+- **Ending:** clicking the ground also ends it and returns the selector to "Choose NPC to interact". Dragging the camera does not.
+- **Turning in:** only by talking to the NPC. The Quests window says "Take the items to {name}." or "Go talk to {name}.". With no room in the bag the reason shows in the box and the quest stays active.
+
 ### Quest dialogue readability and NPC action flow — 2026-10-24
+
+Where the text and the buttons are drawn was replaced by the box above (2026-12-29).
 
 The Town NPC panel now uses one compact dialogue/action surface for quests instead of showing quest title, description, level and objective cards inside the NPC panel. Cecilia's offer is two steps: the opening line with `What can you do?`, then the requirements line with `I’ll take the job.`; that final button accepts the quest. Acceptance immediately displays the active-quest dialogue and a single `Ok I'll be back` button, changing to `[Handle items]` when the server confirms every delivery requirement is present. `Ok I'll be back` returns to Cecilia's default greeting; reopening her resumes the active-quest line. Successful turn-in displays a brief completion line and acknowledgement action. Quest details/progress/rewards stay on the Character → Quests tab.
 
@@ -2001,7 +2050,7 @@ Canonical tonic recipes (all last 30 seconds): Fontoura, Lv. 4, 5 Herbs + 1 Iron
 
 `gambit_catalog.json` exposes the self condition `upon_death`. The battle simulator checks it immediately after every lethal character damage source, including direct attacks, status damage and reflected damage. The Fairy revival is part of the deterministic battle log/inventory consumption and must not be implemented as a post-battle rescue.
 
-New gathering materials and exact locations: Rushroom on Kwaiouá Forest 5–6; Ironshroom on 2–4; Guaraná on 5 and 7; Ashwagandha on 0, 1 and 4; Mystic Dust on Caetê 0, 1, 2 and 6. These materials are added to the relevant map gathering pools alongside Herbs; pool weights must total 100 and map coordinates/monster rosters remain untouched.
+New gathering materials and exact locations: Rushroom on Kwaiouá Forest 4 and 5; Ironshroom on Kwaiouá Forest 2 and 3 and Iporá Beach 2; Guaraná on Kwaiouá Forest 4 and 6; Ashwagandha on Kwaiouá Forest 0, 1 and 3; Mystic Dust on every Forest Ruins map; Sapupema Leaf on Kwaiouá Forest 1, Iporá Beach 4 and every Caetê map. These materials are added to the relevant map gathering pools alongside Herbs; pool weights must total 100 and map coordinates/monster rosters remain untouched.
 
 Item art is stored in both framed and no-frame SVG folders and registered in `assets/ui/items/manifest.json`. The frontend Alchemy panel filters recipes by the Potions/Tonics category; recipe unlocks, ingredient reservations, crafting completion and inventory capacity remain server-authoritative.
 
@@ -2079,7 +2128,7 @@ Burn is defined in `status_effects.json`: `element: fire`, `damageType: magical`
   - **Lifesteal** (Giant Carapanã): its basic attacks heal it for 10% of the damage they do.
   - **Spines** (Needleback Stalker): whoever lands a melee basic attack on it takes 20% of its current DEF as pure damage, once per attack.
   - **Physical Reflection** (Broken Sentinel): disarmed, silenced or blinded, it returns 30% of the physical damage it takes for 15 seconds. Returned damage is never returned again. Battles frozen before 2026-12-23 react only to Disarm.
-- **Monsters that flee:** Bandit below 10% HP and Kwaiouá Ranger below 15%, once per fight. They prepare for 8 seconds (16 ticks) and do nothing else meanwhile; stun, silence or being moved cancels it. The Gambit condition `foe_casting` sees the preparation, so a line like "Foe is casting -> Throatchaser" can stop it. The roll at the end is the player's own flee formula, with the current slows of both sides. An escaped monster gives nothing: no XP, drop, quest, mastery or kill count. The other enemies keep fighting, and the battle still counts as a win.
+- **Monsters that flee:** Bandit below 10% HP and Kwaiouá Ranger below 15%, once per fight. They prepare for 8 seconds (16 ticks) and do nothing else meanwhile; stun (Violent Shot's one tick included), silence or being moved cancels it. The Gambit condition `foe_casting` sees the preparation, so a line like "Foe is casting -> Throatchaser" can stop it. The roll at the end is the player's own flee formula, with the current slows of both sides. An escaped monster gives nothing: no XP, drop, quest, mastery or kill count. The other enemies keep fighting, and the battle still counts as a win.
 - **Root (2026-12-24):** a debuff that holds the feet: Move Speed 0 in the fight. Its owner takes no step (approach, retreat, charge) and cannot use Blink Strike, which the Gambit skips and which fizzles with no SP if the roots come during its cast. It still attacks whoever is in reach, casts and uses items, and Root interrupts nothing. Blink, a teleport, works and the roots go with it; Shadow Step hides without the steps back. Others still push and pull it. Whoever is rooted fails to flee: a monster's escape and a player's flee have 0%, and in a party one living member held holds everyone. The System feed says why. It crosses to the next fight with the time it has left, like other timed statuses, and does not change travel time or the dodge between fights.
 - **Ranks and immunities (2026-12-24):** a monster may have `rank` in `monsters.json`: `miniboss` or `boss`. None has one yet, and a raid companion is an ordinary monster. `battle-engine/ranks.ts` is the only table.
   - Mini-boss: immune to Time Rune, Necromastery, Steal, Pickpocket, push and pull.
@@ -2101,6 +2150,8 @@ Character Status, the Grind target and each ally below HP/SP in Group share 28 �
 ## Violent Shot to the row boundary — 2026-11-23
 
 New solo and group V2 encounters use the ten-column arena. Violent Shot pushes the living target away from the caster as far as reachable on the target's current row, stopping at the boundary or the first occupied square; it never changes rows or crosses another living unit. At opposite column endpoints there are eight empty slots (nine column steps including the target's final occupied slot). The displacement itself depends on the target's starting position and the caster's side; it is not a fixed eight-slot movement. An already blocked/edge target generates no fake movement or successful-push slow. Damage and the existing slow after actual displacement are unchanged.
+
+**Mini stun (2026-12-29):** whoever takes the hit of Violent Shot is stunned for 1 tick (`effect.miniStunTicks`), pushed or not, so it loses its cast or its escape even at the edge of the row, where solo monsters start. A longer Stun already on the target stays as it is; a unit immune to Stun is not interrupted. Frozen skill definitions without the field replay as before.
 
 The canonical skill stores `effect.pushToRowEnd: true` and maximum empty-space `targetDistance: 8`, with matching description and frontend catalogue. V2 frozen inputs without the new flag retain their original target distance and deterministic replay. The legacy eight-position executor remains unchanged for historical compatibility; live solo uses the V2 solo adapter and the same executor as group. This newer contract supersedes the old positional section for new V2 encounters.
 

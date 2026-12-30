@@ -23,6 +23,7 @@ import { MarketModule } from './modules/market/market.module';
 import { MailModule } from './modules/mail/mail.module';
 import { MailerModule } from './modules/mailer/mailer.module';
 import { ChatModule } from './modules/chat/chat.module';
+import { SocialModule } from './modules/social/social.module';
 import { DataModule } from './modules/data/data.module';
 import { QuestModule } from './modules/quests/quest.module';
 import { GatewayModule } from './modules/gateway/gateway.module';
@@ -100,6 +101,7 @@ import { getBattleRuntimeConfig } from './config/battle-runtime.config';
     MailModule,
     MailerModule,
     ChatModule,
+    SocialModule,
     DataModule,
     QuestModule,
     GatewayModule,

@@ -14,6 +14,10 @@ import { LoginMusicService } from '../../../shared/login-music.service';
 import { ApiService } from '../../../core/api.service';
 import { BattleStore, CharacterStore } from '../../../core/game.store';
 import { CatalogService } from '../../../core/catalog.service';
+import { PartyStore } from '../../../core/party.store';
+import { SocialStore } from '../../../core/social.store';
+import { SocialPopupComponent } from '../../social/social-popup.component';
+import { ChatItem, chatPlainText } from '../../../core/chat-items';
 import { IdleChatComponent } from '../idle-chat.component';
 import { ArenaSceneComponent, type ArenaSpectatorSource } from '../arena/arena-scene.component';
 import { TOURNAMENT_LIVE_POLL_MS, TOURNAMENT_POLL_MS, TournamentPlayback } from './tournament-playback';
@@ -36,6 +40,7 @@ import { TournamentPadlockComponent } from './tournament-padlock.component';
 import { ArenaCameraSelectorComponent } from '../arena/arena-camera-selector.component';
 import { ArenaCameraPreference } from '../arena/arena-camera-preference.service';
 
+import { TournamentCountdownComponent } from './tournament-countdown.component';
 import { TournamentMatchClockComponent } from './tournament-match-clock.component';
 import { NowPlayingService } from './now-playing.service';
 import { NowPlayingTickerComponent } from './now-playing-ticker.component';
@@ -52,9 +57,9 @@ interface MatchOwn { actorId: string; lines: GambitLine[]; decisions: OwnDecisio
 
 @Component({
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterLink, IdleChatComponent, ArenaSceneComponent, TournamentUnitCardComponent, TournamentLedgerComponent, TournamentTabsComponent,
+  imports: [CommonModule, FormsModule, RouterLink, IdleChatComponent, SocialPopupComponent, ArenaSceneComponent, TournamentUnitCardComponent, TournamentLedgerComponent, TournamentTabsComponent,
     TournamentVictoryComponent, TournamentBattleIntroComponent, GameSettingsComponent, TournamentSetupComponent,
-    TournamentRankingsComponent, TournamentPadlockComponent, ArenaCameraSelectorComponent, TournamentShowcaseComponent, TournamentMatchClockComponent, NowPlayingTickerComponent],
+    TournamentRankingsComponent, TournamentPadlockComponent, ArenaCameraSelectorComponent, TournamentShowcaseComponent, TournamentMatchClockComponent, TournamentCountdownComponent, NowPlayingTickerComponent],
   providers: [TournamentMusicService, NowPlayingService],
   templateUrl: './tournament.component.html',
   styleUrls: ['./tournament.component.css', './tournament-bracket.css', './tournament-wagers.css'],
@@ -62,6 +67,8 @@ interface MatchOwn { actorId: string; lines: GambitLine[]; decisions: OwnDecisio
 export class TournamentComponent implements OnInit, OnDestroy {
   private readonly destroyed$ = new Subject<void>();
   private readonly notifications = inject(BrowserNotificationsService);
+  private readonly party = inject(PartyStore);
+  private readonly social = inject(SocialStore);
   private readonly audio = inject(GameAudioService);
   private readonly music = inject(TournamentMusicService);
   private readonly nowPlaying = inject(NowPlayingService);
@@ -187,13 +194,13 @@ export class TournamentComponent implements OnInit, OnDestroy {
   }
 
   /** A fighter's owner wrote in the global chat: their fighter says it, if alive in the match on screen. */
-  private chatSpeech(row: { channel?: string; senderCharacterId?: string; message?: string; type?: string }): void {
+  private chatSpeech(row: { channel?: string; senderCharacterId?: string; message?: string; type?: string; items?: ChatItem[] }): void {
     if (row.channel !== 'global' || row.type || !row.senderCharacterId || !row.message) return;
     const speech = this.speech, playback = this.playback;
     if (!speech || !playback || speech.battleId !== this.arena?.battle.id) return;
     const fighter = this.lastFrame?.scene.frame.actors.find(actor => actor.id === row.senderCharacterId);
     if (!fighter || fighter.deadAtMs !== null) return;
-    speech.director.say(row.senderCharacterId, row.message, playback.now(performance.now()));
+    speech.director.say(row.senderCharacterId, chatPlainText(row.message, row.items, (id, data) => this.catalog.itemName(id, data)), playback.now(performance.now()));
   }
 
   /** The socket stream: a phase change refetches the view; a slice of the log extends the playback, or refetches on a gap. */
@@ -277,8 +284,10 @@ export class TournamentComponent implements OnInit, OnDestroy {
 
   ngOnInit() {
     this.socket.connect();
+    // This page is outside /play, and the chat, the group and the invitations are the same here.
+    this.party.start(); this.social.start();
     this.watchLive();
-    this.socket.on<{ channel?: string; senderCharacterId?: string; message?: string; type?: string }>('chat:message')
+    this.socket.on<{ channel?: string; senderCharacterId?: string; message?: string; type?: string; items?: ChatItem[] }>('chat:message')
       .pipe(takeUntil(this.destroyed$)).subscribe(row => this.chatSpeech(row));
     this.lootSubscription = this.battles.observeSessionLoot();
     void this.loginMusic.fadeOut(500);
@@ -291,6 +300,7 @@ export class TournamentComponent implements OnInit, OnDestroy {
 
   ngOnDestroy() {
     this.destroyed = true;
+    this.party.stop(); this.social.stop();
     this.lootSubscription?.unsubscribe();
     this.destroyed$.next();
     this.destroyed$.complete();

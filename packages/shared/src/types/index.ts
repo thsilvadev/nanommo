@@ -1,5 +1,8 @@
 import { Attribute, WeaponType, DamageType, EquipmentSlot } from '../enums';
 
+import type { CharacterAppearance } from '../appearance';
+import type { VisibleEquipment, VisibleEssence, VisibleRefinement } from '../town/town-scene.types';
+
 export * from '../enums';
 
 // Derived Stats
@@ -270,3 +273,27 @@ export interface VendorQuote { vendorId: string; itemId: string; buyPrice: numbe
 export interface VendorTransactionResponse { itemId: string; quantity: number; unitPrice: number; goldSpent?: number; goldReceived?: number; }
 
 export * from './group-battle';
+
+/** Another player on my map, as the "Players in map" list shows them. */
+export interface MapPlayer {
+  characterId: string; name: string; level: number; weaponType: string | null; online: boolean;
+  /** Null when playing alone. */
+  partyId: string | null; partyLeaderId: string | null; partySize: number;
+  /** Body and visible gear, only when asked for (the arena's passers); null without an appearance. */
+  look?: MapPlayerLook | null;
+}
+export interface MapPlayerLook {
+  sex: string | null; heightCm: number | null; appearance: CharacterAppearance; dominantHand: 'right' | 'left';
+  equipment: VisibleEquipment; refinement: VisibleRefinement | null; essence: VisibleEssence | null; souls: number;
+}
+export interface MapPlayersView { mapId: string | null; players: MapPlayer[] }
+
+/** An online player on the world map: the most there are of them per map is 50. */
+export interface WorldPlayer {
+  characterId: string; name: string; level: number; partyId: string | null;
+  /** Enough for a face. */
+  look: { sex: string | null; heightCm: number | null; appearance: CharacterAppearance; dominantHand: 'right' | 'left' } | null;
+}
+/** `total` counts everybody, also those online past the 50; `offline` are only a number. */
+export interface WorldMapPlayers { mapId: string; total: number; offline: number; online: WorldPlayer[] }
+export interface WorldPlayersView { maps: WorldMapPlayers[] }

@@ -339,12 +339,38 @@ test('gateway: stale socket disconnect does not put the character to sleep', asy
   gw.cleanupRedisSubscribers = () => calls.push('cleanup');
   gw.onlinePresenceService = { setOffline: async () => calls.push('offline'), getOnlineCount: async () => 1 };
   gw.townRoster = { setOnline: async (id, on) => calls.push(`town:${id}:${on}`) };
-  gw.server = { to: () => ({ emit: () => {} }) };
+  gw.server = { to: () => ({ emit: () => {} }), in: () => ({ fetchSockets: async () => [] }) };
   gw.logger = { log: () => {}, error: e => { throw e; } };
   await gw.handleDisconnect({ id: 'socket-old', characterId: 'c' });
   assert.deepStrictEqual(calls, [], 'an old socket closing after a reconnect touches nothing');
   await gw.handleDisconnect({ id: 'socket-new', characterId: 'c' });
   assert.ok(calls.includes('town:c:false'));
+});
+
+test('gateway: with two tabs each event arrives once in both, and closing one keeps the character online', async () => {
+  const { EventEmitter } = require('node:events');
+  const calls = [], live = new Set();
+  const gw = Object.create(NanommoGateway.prototype);
+  gw.connectedSockets = new Map(); gw.redisSubscribers = new Map();
+  gw.redis = { duplicate: () => { const s = new EventEmitter(); s.subscribe = channel => { s.channel = channel; live.add(s); }; s.unsubscribe = () => {}; s.quit = () => live.delete(s); return s; } };
+  gw.onlinePresenceService = { setOffline: async () => calls.push('offline'), getOnlineCount: async () => 1 };
+  gw.townRoster = { setOnline: async () => calls.push('sleep') };
+  let open = ['tab-1', 'tab-2'];
+  gw.server = { to: room => ({ emit: event => { if (room === 'char:c') calls.push(event); } }), in: () => ({ fetchSockets: async () => open.map(id => ({ id })) }) };
+  gw.logger = { log: () => {}, debug: () => {}, error: e => { throw e; } };
+  const say = () => { for (const s of [...live]) if (s.channel === 'gateway:party:updated:c') s.emit('message', s.channel, '{}'); };
+  gw.setupRedisSubscribers('c', { id: 'tab-1', emit: () => {} });
+  gw.setupRedisSubscribers('c', { id: 'tab-2', emit: () => {} });
+  gw.connectedSockets.set('c', 'tab-2');
+  say();
+  assert.deepStrictEqual(calls, ['party:updated'], 'once, to the room of both tabs');
+  open = ['tab-1'];
+  await gw.handleDisconnect({ id: 'tab-2', characterId: 'c' });
+  say();
+  assert.deepStrictEqual([calls, gw.connectedSockets.get('c')], [['party:updated', 'party:updated'], 'tab-1']);
+  open = [];
+  await gw.handleDisconnect({ id: 'tab-1', characterId: 'c' });
+  assert.deepStrictEqual([live.size, calls.includes('offline')], [0, true], 'nothing left listening');
 });
 
 test('gateway: logs the transport reason directly when a socket is disconnected', async () => {

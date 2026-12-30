@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // What the monster essences are worth, on the real battle engine and current catalogues.
 //   node scripts/measure-essences.js [each] [sets] [passages] [duels] [classes] [null]      (needs `pnpm --filter @nanommo/shared build`; duels also the API build)
-// each: every essence alone, level 45, Kwaiouá 7. sets: the full sets below against none. passages: the best T2 sets at 18.
+// each: every essence alone, level 45, Kwaiouá 6. sets: the full sets below against none. passages: the best T2 sets at 18.
 // duels: tournament mirror matches, a set against none. Same player as measure-progression.js, statuses carried between fights.
 // classes: every class against every other in the Tournament, Mastery of level 45 (MASTERY20=1: 20). null: what Null Rune is worth against magic.
 // No section named: sets, passages, duels. WEAPONS=staff,rod narrows it; SEEDS=16 HOURS=8 narrows the error (± is two standard errors).
@@ -132,7 +132,7 @@ function runClassDuels({ a, b, rules, from, count, dropA }) {
   return { wins, draws, duels: count, seconds };
 }
 
-const KWAIOUA = { level: 45, map: 'kwaioua_forest_7' };
+const KWAIOUA = { level: 45, map: 'kwaioua_forest_6' };
 const setsOf = () => Object.keys(SETS).filter((name) => WEAPONS.includes(name.split(' ')[0])).map((name) => [name, name.split(' ')[0], SETS[name].map(id)]);
 const share = (a, b) => `${a >= b ? '+' : ''}${(100 * (a / b - 1)).toFixed(1)}%`;
 const cell = ({ mean, error }) => `${mean >= 100 ? Math.round(mean) : mean.toFixed(2)} ±${error >= 100 ? Math.round(error) : error.toFixed(2)}`;
@@ -142,7 +142,7 @@ const SECTIONS = {
     const results = await Promise.all(jobs.map(run));
     for (const weapon of WEAPONS) {
       const rows = jobs.map((job, index) => ({ ...job, ...results[index] })).filter((row) => row.weapon === weapon), none = rows[0];
-      console.log(`\n${weapon}, each essence alone, level 45, Kwaiouá 7`);
+      console.log(`\n${weapon}, each essence alone, level 45, Kwaiouá 6`);
       console.table(Object.fromEntries([none, ...rows.slice(1).sort((a, b) => b.net.mean - a.net.mean)].map((row) => [row.name, { slot: row.slot ?? '', 'xp/h': cell(row.xp), 'xp/h less deaths': share(row.net.mean, none.net.mean), 'deaths/h': cell(row.deaths), 'potions/h': cell(row.potions) }])));
     }
   },
@@ -152,7 +152,7 @@ const SECTIONS = {
       const [low, high] = WANTED[weapon], gain = 100 * (set.xp.mean / none.xp.mean - 1);
       return [name, { none: cell(none.xp), set: cell(set.xp), gain: share(set.xp.mean, none.xp.mean), 'less deaths': share(set.net.mean, none.net.mean), 'without Spear': share(noSpear.xp.mean, none.xp.mean), deaths: `${none.deaths.mean.toFixed(1)} -> ${set.deaths.mean.toFixed(1)}`, potions: share(set.potions.mean, none.potions.mean), wanted: gain < low ? 'below' : gain > high ? 'ABOVE' : 'ok' }];
     }));
-    console.log('\nFull sets against none, level 45, Kwaiouá 7 (XP per hour)'); console.table(Object.fromEntries(rows));
+    console.log('\nFull sets against none, level 45, Kwaiouá 6 (XP per hour)'); console.table(Object.fromEntries(rows));
   },
   passages: async (run) => {
     const rows = await Promise.all(setsOf().filter(([name]) => !name.includes(' ')).map(async ([name, weapon, essences]) => {

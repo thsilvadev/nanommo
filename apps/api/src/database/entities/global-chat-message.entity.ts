@@ -20,6 +20,10 @@ export class GlobalChatMessage {
   @Column({ type: 'varchar', length: 200 })
   message!: string;
 
+  /** Items shown in the line: `[[0]]` in the text is items[0], frozen as it was when sent. */
+  @Column({ type: 'jsonb', nullable: true })
+  items!: Array<{ itemId: string; instanceData: Record<string, unknown> | null }> | null;
+
   @Column({ name: 'sent_at', type: 'timestamptz', default: () => 'CURRENT_TIMESTAMP' })
   sentAt!: Date;
 }

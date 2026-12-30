@@ -15,7 +15,7 @@ import { LocaleService } from '../../core/locale.service';
     :host {
       position: absolute;
       right: 112px;
-      top: 54px; /* beside the map button, under "Players in map"; the bag opens right below */
+      top: 70px; /* beside the map button, under the players button; the bag opens right below */
       z-index: 8;
       width: min(17rem, calc(100% - 9rem));
     }

@@ -34,6 +34,7 @@ import type { TownEmoteKind } from '@nanommo/shared';
 import { REDIS_CLIENT } from '../../config/redis.provider';
 import { Redis } from 'ioredis';
 import { randomUUID } from 'crypto';
+import { DIRECT_CHANNEL } from '../social/direct-messenger';
 import { TOURNAMENT_LIVE_CHANNEL } from '../tournament/tournament-live';
 import { PartyService } from '../party/party.service';
 import { ChatService } from '../chat/chat.service';
@@ -166,7 +167,12 @@ export class NanommoGateway
           }
         }
         if (channel === 'gateway:chat:global' && payload?.message) {
-          this.server.to('chat:global').emit('chat:message', payload);
+          const { exceptCharacterIds, ...row } = payload;
+          const readers = this.server.to('chat:global');
+          (exceptCharacterIds?.length ? readers.except(exceptCharacterIds.map((id: string) => `char:${id}`)) : readers).emit('chat:message', row);
+        }
+        if (channel === DIRECT_CHANNEL && Array.isArray(payload?.characterIds) && payload.characterIds.length && typeof payload.event === 'string') {
+          this.server.to(payload.characterIds.map((id: string) => `char:${id}`)).emit(payload.event, payload.payload);
         }
         if (channel === 'gateway:map:transition' && payload?.characterId) {
           void this.moveToMapRoom(payload.characterId, payload.nextMapId ?? null).catch(error => {
@@ -179,7 +185,7 @@ export class NanommoGateway
         this.logger.warn(`Gateway pub/sub message on ${channel} failed: ${error instanceof Error ? error.message : String(error)}`);
       }
     });
-    this.mapPresenceSubscriber.subscribe('gateway:map:presence', 'gateway:map:transition', 'gateway:chat:global', TOURNAMENT_LIVE_CHANNEL);
+    this.mapPresenceSubscriber.subscribe('gateway:map:presence', 'gateway:map:transition', 'gateway:chat:global', TOURNAMENT_LIVE_CHANNEL, DIRECT_CHANNEL);
 
     this.logger.log(
       `Gateway initialized on namespace ${process.env.WEBSOCKET_NAMESPACE || '/game'}`,
@@ -273,7 +279,7 @@ export class NanommoGateway
       }
 
       // Setup Redis subscribers for this character's events
-      this.setupRedisSubscribers(character.id, client);
+      this.setupRedisSubscribers(character.id);
 
       this.logger.log(
         `Character connected: ${character.name} (${character.id}) from IP ${client.handshake.address}`,
@@ -283,6 +289,12 @@ export class NanommoGateway
       this.logger.error(`Connection error: ${errorMessage}`);
       client.disconnect(true);
     }
+  }
+
+  /** The other sockets of the same character on this server. */
+  private async openSockets(client: AuthenticatedSocket): Promise<Socket[]> {
+    const sockets = await this.server.in(`char:${client.characterId}`).fetchSockets();
+    return (sockets as unknown as Socket[]).filter(socket => socket.id !== client.id);
   }
 
   async handleDisconnect(client: AuthenticatedSocket) {
@@ -298,7 +310,13 @@ export class NanommoGateway
         // grinding must continue counting in playersInMap even while offline.
         this.connectedSockets.delete(client.characterId);
 
-        // Cleanup Redis subscribers for this character
+        // The game still open in another tab: the character stays online, and its events keep coming.
+        const [open] = await this.openSockets(client);
+        if (open && !this.connectedSockets.has(client.characterId)) {
+          this.connectedSockets.set(client.characterId, open.id);
+        }
+        if (this.connectedSockets.has(client.characterId)) return;
+
         this.cleanupRedisSubscribers(client.characterId);
 
         // Remove from online set
@@ -436,15 +454,15 @@ export class NanommoGateway
     }
   }
 
-  /** Authenticated, validated and durable Global chat intent. */
+  /** A line for the Global, a player (`target`) or the party. `items`: the writer's rows behind the marks in the text. */
   @SubscribeMessage('chat:send')
   async handleChatSend(
     @ConnectedSocket() client: AuthenticatedSocket,
-    @MessageBody() data: { channel: string; message: string },
+    @MessageBody() data: { channel: string; message: string; target?: string; items?: string[] },
   ) {
     try {
       if (!client.characterId) throw new WsException('Character not found');
-      return await this.chatService.sendChatMessage(client.characterId, data?.channel, data?.message);
+      return await this.chatService.sendChatMessage(client.characterId, data?.channel, data?.message, { target: data?.target, items: data?.items });
     } catch (error) {
       const errorMessage = error instanceof Error ? error.message : String(error);
       this.logger.warn(`Chat send rejected for ${client.characterId}: ${errorMessage}`);
@@ -640,9 +658,10 @@ export class NanommoGateway
 
   /**
    * Setup Redis subscribers for a character's events
-   * Listens to Redis publish channels and forwards to Socket.IO
+   * Listens to Redis publish channels and forwards to Socket.IO: one set per character, for every tab it has open
    */
-  private setupRedisSubscribers(characterId: string, socket: Socket): void {
+  private setupRedisSubscribers(characterId: string): void {
+    this.cleanupRedisSubscribers(characterId);
     const channels = [
       `gateway:party:updated:${characterId}`,
       `gateway:party:invite:${characterId}`,
@@ -665,7 +684,7 @@ export class NanommoGateway
       subscriber.on('message', (_, message) => {
         const payload = JSON.parse(message);
         const eventName = channel.split(':').slice(1, -1).join(':');
-        socket.emit(eventName, payload);
+        this.server.to(`char:${characterId}`).emit(eventName, payload);
         this.logger.debug(`Forwarded ${eventName} to ${characterId}`);
       });
 

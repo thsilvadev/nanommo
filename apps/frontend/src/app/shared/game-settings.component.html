@@ -10,6 +10,11 @@
       <button type="button" [class.active]="localeService.locale()==='en-US'" (click)="changeLocale('en-US')">English (US)</button>
     </div>
     <div class="settings-divider"></div>
+    <small class="settings-section-title">{{localeService.t('Arena')}}</small>
+    <button type="button" class="settings-switch-row" role="switch" [attr.aria-checked]="passers.on()" [class.on]="passers.on()" (click)="passers.toggle()">
+      <span>{{localeService.t('Other players in the arena')}}</span><span class="settings-switch" aria-hidden="true"><span></span></span>
+    </button>
+    <div class="settings-divider"></div>
     <small class="settings-section-title">{{localeService.t('Notifications')}}</small>
     <button type="button" class="settings-switch-row" role="switch" [attr.aria-checked]="browserNotifications.status()==='enabled'"
       [class.on]="browserNotifications.status()==='enabled'" [disabled]="browserNotifications.busy() || browserNotifications.status()==='unsupported'"

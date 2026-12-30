@@ -13,6 +13,7 @@ import { STADIUM_PITCH_DEG } from './stadium/stadium-camera';
 import { ArenaMonsterWarmup } from './arena-monster-warmup.service';
 import type { ArenaFrameSource, ArenaRuntimeHandle } from './arena-runtime';
 import { SOLO_V2_ENTRY } from './fixtures/solo-v2.fixture';
+import { ArenaPassersComponent } from './passers/arena-passers.component';
 import { GambitCardBarComponent } from './gambit-cards/gambit-card-bar.component';
 import type { ArenaBattle } from './arena.types';
 
@@ -24,6 +25,17 @@ class FakeCardBar {
   readonly spectating = input(false);
   readonly painted: Array<{ battle: ArenaBattle | null; nowMs: number }> = [];
   paint(battle: ArenaBattle | null, nowMs: number): void { this.painted.push({ battle, nowMs }); }
+}
+
+/** Stands in for the passers (their own spec covers them): records clicks on the scenery. */
+const clicks: Array<[number, number]> = [];
+@Component({ selector: 'app-arena-passers', standalone: true, template: '', providers: [{ provide: ArenaPassersComponent, useExisting: FakePassers }] })
+class FakePassers {
+  readonly runtime = input<unknown>(null);
+  readonly active = input(false);
+  readonly mapId = input<string | null>(null);
+  paint(): void {}
+  pick(x: number, y: number): boolean { clicks.push([x, y]); return true; }
 }
 
 describe('ArenaSceneComponent', () => {
@@ -66,7 +78,7 @@ describe('ArenaSceneComponent', () => {
         { provide: ArenaMonsterWarmup, useValue: { wanted } },
       ],
     });
-    TestBed.overrideComponent(ArenaSceneComponent, { remove: { imports: [GambitCardBarComponent] }, add: { imports: [FakeCardBar] } });
+    TestBed.overrideComponent(ArenaSceneComponent, { remove: { imports: [GambitCardBarComponent, ArenaPassersComponent] }, add: { imports: [FakeCardBar, FakePassers] } });
     const fixture = TestBed.createComponent(ArenaSceneComponent);
     fixture.componentRef.setInput('active', isActive);
     fixture.componentRef.setInput('spectator', spectator);
@@ -315,6 +327,7 @@ describe('ArenaSceneComponent', () => {
     const count = views.length;
     pointer('pointerdown', 300, 40); pointer('pointerup', 300, 40);
     expect(views.length).toBe(count);
+    expect(clicks).withContext('only what no fighter took goes to who runs by').toEqual([[300, 40]]);
     const prefs = TestBed.inject(ArenaCameraPreference);
     prefs.set('auto'); fixture.detectChanges();
     prefs.set('follow'); fixture.detectChanges();

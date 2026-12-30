@@ -14,6 +14,7 @@ describe('MapBoard Traveling location pin', () => {
   function harness(currentMapId: string, routeMapIds: string[], segmentIndex: number, progressPercent: number, arrivalFrom: string | null = null) {
     const board: any = Object.create(MapBoard.prototype);
     board.maps = maps;
+    board.zoom = signal(1);
     board.character = { character: signal({
       id: 'character-1',
       currentMapId,
@@ -80,6 +81,7 @@ describe('MapBoard Traveling location pin', () => {
     const requestedAt = '2026-10-22T12:00:00.000Z';
     const board: any = Object.create(MapBoard.prototype);
     board.maps = maps;
+    board.zoom = signal(1);
     board.character = { character: signal({
       id: 'character-1',
       currentMapId: 'east',
@@ -120,6 +122,7 @@ describe('MapBoard Traveling location pin', () => {
   it('reconstructs a destination/path from the live server route if the local preview was cleared', () => {
     const board: any = Object.create(MapBoard.prototype);
     board.maps = maps;
+    board.zoom = signal(1);
     board.character = { character: signal({
       id: 'character-1', currentMapId: 'east', status: 'grinding',
       travelIntent: { kind: 'route', destinationMapId: 'turn-north', routeMapIds: ['origin', 'east', 'turn-north'], segmentIndex: 1, segmentProgress: 0 },
@@ -148,6 +151,7 @@ describe('MapBoard Traveling location pin', () => {
   it('centers the pin after arrival when there is no active route', () => {
     const board: any = Object.create(MapBoard.prototype);
     board.maps = maps;
+    board.zoom = signal(1);
     board.character = { character: signal({ id: 'character-1', currentMapId: 'east', status: 'grinding', travelIntent: null }) };
     board.pinArrivalFromMapId = signal('origin');
     expect(board.locationPinPosition()).toEqual({ x: 8 * 153 + 153 / 2, y: 6 * 153 + 153 / 2 });

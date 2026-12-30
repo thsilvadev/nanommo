@@ -1,3 +1,109 @@
+### Arte do mapa-múndi redesenhada — 2026-12-30
+
+Frontend e ferramentas (`tools/map-art`). Sem migration. **Sem push nem deploy.** Regra no SPEC, "World map art".
+
+- O mapa inteiro foi desenhado do zero, numa imagem só (as posições vêm da grade), e depois detalhado em 12 regiões 4K que partem dela, mais 8 retoques. A primeira tentativa, repintar a arte antiga por blocos, foi recusada: manchas azuis, emendas e proporções tortas. Gerador do Google: 66 imagens ao todo, US$ 8,85 pela tabela de preços (teto de US$ 12).
+- **Caelum** steampunk, com catedral de cobre, engrenagens, vapor e bandeira; o rio nasce na montanha de neve ao lado, cruza a cidade e sai por um canal sob a muralha, separado do mar por uma faixa de terra. O portão dá para Wastelands 2.
+- **Forest Ruins e Caetê** de dia, com mata fechada, escura e névoa. Um riacho sai do rio, passa pela Kwaiouá Taba e chega à pirâmide de Aramaia, azul e dourada.
+- **Lugares novos, só no desenho:** caverna em boca de serpente (-4,0), ilha pirata (0,-5), templo do deus do mar (1,-6), círculo de pedras com escadaria no chão (0,3), num vale sem entrada. Sem portal ao norte de Sierra.
+- Green Grounds 4 e 5 com canavial, coqueiros e colmeias, e pedregulhos na beira do mar.
+- Revisão independente feita antes do redesenho (código e primeira versão da arte). Corrigido: Wastelands 0 tinha uma montanha nevada; emendas na enseada de Caelum e no rio; a ferramenta deixava passar do teto com um tamanho sem preço, podia mostrar a chave se o arquivo dela tivesse duas linhas e podia gravar por cima de uma imagem escolhida. Depois, uma trava no controle de gastos: dois pedidos ao mesmo tempo perdiam uma cobrança.
+- No zoom perto, cada quadrado visível e já descoberto troca para um pedaço de 918 px (6 vezes a arte antiga). São 195 pedaços, 11,6 MB ao todo, o maior com 188 KB, baixados só quando aparecem. A imagem geral ficou mais leve: 0,99 MB.
+- Os originais 4K não estão no repositório; o passo a passo está em `tools/map-art/README.md`.
+
+Imagens: `docs/superpowers/specs/mockups/2026-12-30-mapa-redesenhado.jpg` e `-caelum.jpg`.
+
+**Validação:** `tools/map-art` 21/21, com servidor falso no lugar do Google. Specs `world-tiles`, `dot-walk` e `world-players` 12/12; `grind-layout`, `map-board-controls`, `destination-route-preview` e `gm-world-teleport` 52/58, com as 6 falhas antigas de `departureNeedsFood`. Compilação de produção sem erros. `validate-world-map.js` aprova a arte e depois para na falha antiga da lista de coleta (35 × 27), que já existia. Conferido quadrado por quadrado com a grade por cima. **Falta:** ver no jogo.
+
+### Figurantes na arena — 2026-12-30
+
+API (`GET /maps/current/players?looks=1`, até 40 pessoas com corpo e equipamento) e frontend. Sem migration nova. **Sem push nem deploy.** Regra no SPEC, "Other players in the arena".
+
+- A cada 20 a 40 segundos, alguém que está no mesmo mapa passa correndo atrás da sua luta, com corpo, equipamento e nome. Grupo passa junto, até 3.
+- Dois jogadores no mesmo mapa veem a mesma pessoa. Quem está offline também passa, mas sem clique.
+- Clicar em quem está online abre o cartão: mensagem, grupo, amizade e bloqueio.
+- Opção "Outros jogadores na arena" nas configurações, ligada por padrão.
+- **Revisão independente, corrigido:** com a câmera girada, eles surgiam ou sumiam no meio da tela; quem eu bloqueava seguia correndo até sair; tela de 30 quadros por segundo quase nunca mostrava ninguém; a passagem de um grupo podia baixar a nitidez da luta de vez.
+- **Correções da revisão independente do mapa-múndi:** em tela baixa (notebook com o chat aberto) dava para aproximar, mas as pessoas nunca apareciam; no celular o mapa não arrastava com um dedo; os pinos saíam do lugar ao navegar com Tab; o erro atrasado de um NPC não aparece mais em outro. Quem me bloqueou agora aparece offline para mim, no mapa-múndi e na lista do mapa, como já era na mensagem privada.
+
+**Validação:** `map-players` e `world-players` rodam o serviço real em um PostgreSQL 16 descartável. Specs novas do sorteio, da corrida, dos nomes, do cartão e da opção. Custo por quadro na placa integrada desta máquina, numa luta 1×1: 22 a 25 ms com 3 figurantes, 21 a 24 ms sem eles, dentro da oscilação da medida; a luta 5×5 do plano não foi medida. Build de produção sem erro. Vistos nas 8 regiões em imagem com dados de exemplo (`docs/superpowers/specs/mockups/2026-12-30-figurantes-nas-8-regioes.png`). **Falta:** ver no jogo com outras contas, e o mapa num celular de verdade.
+
+### Jogadores no mapa-múndi — 2026-12-30
+
+API e frontend, sem migration nova (usa a `1802000000000`). **Sem push nem deploy.** Regra no SPEC, "Players on the world map".
+
+- **Três zooms:** longe, só o mapa; médio, um pino por mapa com até 3 retratos e "+N"; perto, um ponto branco por personagem passeando, com o retrato de quem está online.
+- **Zoom maior:** a roda do mouse agora chega até um mapa quase encher a tela; no celular, dois dedos. Clicar num pino aproxima. Clicar no chão continua viajando em qualquer zoom.
+- **Clicar num retrato** abre nome, nível, mensagem privada, amizade e bloqueio.
+- **Só mapas explorados**, sem quem você bloqueou. O servidor lê cada mapa no máximo uma vez a cada 10 segundos, não importa quanta gente olhe.
+- **Correções da revisão independente da conversa com o NPC:** escolher o NPC no seletor abre a cidade de qualquer página, senão a fala não aparecia; uma segunda fala longa começa do início; em tela baixa a caixa não passa mais por baixo dos botões de postura; as teclas da caixa não mexem mais em janelas e controles abertos; uma resposta que chega depois de sair não aparece no nome de outro NPC; soltar um item na caixa não pede mais para destruí-lo; a janela Quests diz a quem ir de qualquer lugar.
+
+**Validação:** `world-players` (novo) roda o serviço real em um PostgreSQL 16 descartável. Specs novas do zoom, dos pinos, dos pontos e do cartão; as correções da conversa ganharam teste. Na placa integrada desta máquina, 5 mapas com 50 retratos e 150 pontos cada: 54 quadros por segundo, contra 55 do mapa vazio. Build de produção sem erro. Visto em imagem com dados de exemplo (`docs/superpowers/specs/mockups/2026-12-29-jogadores-no-mapa-no-jogo.png`). Continuam falhando, na mesma linha antiga (`departureNeedsFood`), 2 testes de `gm-world-teleport.spec.ts` e 4 de `destination-route-preview.spec.ts`. **Falta:** ver no jogo com outras contas. De perto a arte atual fica borrada até o plano da arte do mapa.
+
+### Conversa com o NPC em caixa própria — 2026-12-29
+
+Só frontend; a API não mudou. **Sem push nem deploy.** Regra no SPEC, "NPC conversation box".
+
+- **Caixa de fala** no centro, acima do chat, com o nome do NPC numa placa e nomes de itens e lugares em destaque. As respostas ficam ao lado; em tela estreita, embaixo.
+- **Teclado:** Espaço completa a fala, setas e Enter escolhem, Esc encerra. Escrevendo no chat, nenhuma dessas teclas mexe na conversa.
+- **Painel direito:** loja, venda, craft e serviços aparecem desde o início e não são mais empurrados pela fala.
+- **Clicar no chão** encerra a conversa. **Escolher no seletor** faz o personagem andar até o NPC, inclusive o William, que passeia.
+- **Janela Quests:** saiu "Entregar"; com tudo pronto ela diz a quem levar os itens ou com quem falar.
+- **Correções da revisão independente da lista de jogadores:** um pedido aceito para um grupo que se desfez no fim da luta parava o jogo em grupo do servidor inteiro, e agora é cancelado; uma linha com erro não segura mais as outras; se o grupo enche antes da resposta, o pedido some e quem pediu é avisado; com duas abas abertas, cada aviso chega uma vez em cada uma; `/r` sozinho vira o nome de quem recebe.
+
+**Validação:** specs novas da caixa, do destaque de nomes e da janela Quests; cidade, painel do vendedor, mochila, chat, layout e Play: 0 falhas, menos 2 em `gm-world-teleport.spec.ts`, em linha que esta entrega não tocou. `quest-standardization`, `party-join-request` e `town-roster` passam. Build de produção sem erro. A caixa foi vista em imagem com dados de exemplo (`docs/superpowers/specs/mockups/2026-12-29-dialogo-npc-no-jogo.png`). **Falta:** ver no jogo, na cidade.
+
+### Jogadores no mapa e pedido para entrar no grupo — 2026-12-29
+
+API e frontend, sem migration nova (usa a `1802000000000`). **Sem push nem deploy.** Regra no SPEC 12.3.
+
+- **Botão com o número de jogadores** no lugar do texto "Players in map". Conta você: sozinho mostra 1 e fica apagado. Com companhia abre a lista, na cidade e na caça.
+- **Lista:** nível, arma, "Solo" ou "Em grupo", mensagem privada e aperto de mãos. Online primeiro, grupos juntos, offline cinza e sem botões.
+- **Pedido ao líder:** o aperto de mãos em quem já tem grupo pergunta ao líder, que tem 1 minuto. Trocar de líder ou de mapa cancela o pedido e avisa quem pediu.
+- **Correções da revisão independente do chat:** bloquear alguém também cancela o convite já aceito que esperava o fim da luta, e a AutoParty confere os bloqueios de novo na hora de juntar; `/r` vira `/pm Nome` ao digitar, para a resposta não ir a quem escreveu depois; o texto do grupo pede confirmação antes do Global mesmo depois de trocar de página ou de grupo; quem é bloqueado não recebe mais nenhum evento; o torneio mostra convites e o chat do grupo; fechar uma de duas abas não deixa mais o personagem offline; o texto do chat não passa para a próxima conta do mesmo navegador.
+
+**Validação:** `map-players` e `party-join-request` (novos) rodam os serviços reais em um PostgreSQL 16 descartável; as correções da revisão ganharam teste que falhava antes em `social-blocks`, `social-friends`, `town-roster` e no chat. Testes antigos de grupo: só falha `party-reward-cutover`, como antes. Telas: lista, chat, popup, grupo, janelas, cidade, caça e torneio, 0 falhas. Build de produção sem erro. A lista e os ícones foram vistos em imagem com dados de exemplo. **Falta:** ver no jogo com duas contas (o Docker estava desligado).
+
+### Mensagem privada, chat do grupo, amigos e bloqueio — 2026-12-29
+
+API, frontend e migration. **Sem push nem deploy. A migration `1802000000000-SocialGraph` foi escrita e não foi executada; sem ela a API não sobe.** Regra no SPEC 12.3.
+
+- **Mensagem privada:** `/pm Nome mensagem` e `/r` para responder. O campo fica rosa assim que o nome é escrito.
+- **Grupo:** em grupo, aparece Global | Grupo ao lado do campo. Quem sai com um texto pela metade precisa confirmar antes de ele ir para o Global.
+- **Item no chat:** Ctrl+clique na mochila ou no que está vestido, ou "Mostrar no chat". Quem lê vê o card do item como ele era ao enviar. Dividir a pilha passou para Shift+clique.
+- **Ler com calma:** com o chat rolado para cima, nada mais o desce; aparece "novas mensagens ↓".
+- **Janela Amigos (F)** com a aba Bloqueados; os botões também estão no card do jogador na cidade.
+- **Um convite por vez:** grupo e amizade dividem o mesmo popup. O segundo a convidar lê "Fulano está ocupado".
+- **Guia:** tópico Atalhos em Primeiros passos.
+
+**Validação:** quatro testes novos da API rodam os serviços reais em um PostgreSQL 16 descartável com um Redis de mentira (`social-blocks`, `social-friends`, `chat-private-group`, `chat-items`), e `social-module-wiring` monta os módulos no Nest. 38 testes antigos de grupo, conta e GM: só falha `party-reward-cutover`, como antes; os que pedem banco próprio foram rodados à parte, e 4 deles já estavam desatualizados. `essence-catalog` falha desde `a1041d4b` (o texto da Giant Spider não cita o nível máximo). No frontend, as specs de Play, core, torneio, personagem e shared passam, menos as que já falhavam. Build de produção. O chat, a janela e o popup foram vistos em imagem com dados de exemplo; **falta a conversa entre dois navegadores no jogo**, porque o Docker está desligado aqui.
+
+### Iporá Beach 2, 3 e 4 e nova numeração — 2026-12-29
+
+Catálogos, textos e migration. **Sem push nem deploy. A migration `1801950000000-IporaBeachRenames` foi escrita e não foi executada; sem ela a API não sobe** (`docs/deployment/2026-12-29-ipora-beach.md`).
+
+- **Iporá Beach:** Kwaiouá Forest 3, Caetê 5 e Caetê 7 viraram Iporá Beach 2, 3 e 4, com cenário e música da praia. Entrou Cooking Oil a 25% na coleta; o resto manteve a proporção.
+- **Numeração:** Kwaiouá Forest 4 a 7 viraram 3 a 6; Caetê 6 virou Caetê 5. As entradas antigas deste arquivo usam os números de antes.
+- **O que não mudou:** coordenadas, monstros, raids, níveis, tamanho dos mapas e drops.
+- **Personagens salvos:** a migration troca os ids onde o personagem está, na rota, nos mapas descobertos, no grupo, nas lutas e nos contadores. Ninguém sai do lugar nem perde o tempo de mapa.
+
+**Validação:** `map-renames.test.js` (novo) compara os 41 mapas com o catálogo antigo. `map-renames.postgres.test.js` (novo) roda a migration no esquema real, em um PostgreSQL descartável, e reprova a troca direta de ids e a falta de qualquer coluna. Uma revisão independente não achou erro nos mapas nem na migration; o guia de deploy foi corrigido por ela. Mais 7 testes da API que citam mapas: só `grind-monster-expansion-chat-journal` falha, como antes; `validate-world-map` e `validate-monster-catalog` também já falhavam, com o mesmo erro. 65 specs de música e região da arena. Falta ver no jogo.
+
+### Correções do quadro "Em andamento" — 2026-12-29
+
+Motor, catálogos e frontend. **Sem push, deploy nem migration.**
+
+- **Violent Shot interrompe sempre.** Atordoa por 1 tick quem ele acerta, empurrado ou não (`miniStunTicks`). Antes só interrompia se o alvo saísse do lugar, e o Kwaiouá Ranger, que já fica no fim da fileira, fugia. Lutas já geradas não mudam.
+- **Deadly Poison:** nível 7 de Alquimia e 1 por receita (era nível 1 e 10), com os mesmos ingredientes. O XP passa de 8 para 90, como a outra receita de super tônico do nível 7 (Sapupema Tea).
+- **Alquimia e Blacksmith** listam as receitas por nível.
+- **Gathering e viagem** mostram "Pausado durante a batalha" na barra.
+- **Auto Feed travado:** o aviso aparece na hora, legível, e manda falar com o Tio Phillip, em Sierra Village.
+- **Torneio:** contador grande na preparação, nas apostas e no preparo de batalha; fica vermelho nos 10 s finais.
+- **Dica nova** na primeira luta: passar o mouse no retrato do monstro mostra atributos e drops.
+- **Guia:** saiu "Um truque para cada arma"; esses segredos são para descobrir jogando.
+
+**Validação:** `violent-shot-interrupts.test.js` (novo): Ranger e Bandit têm a fuga cancelada em 80 de 80 lutas (antes, Ranger 0 de 400). 319 testes da API: as 43 falhas são as mesmas da `develop`, e a de `town-wander` também. 132 specs do frontend tocadas; `map-board-controls` já falhava. Tipos, `validate-visual-effects`, `validate-skill-sounds` e build de produção. Falta ver no jogo.
+
 ### Refino na luz de cada peça, essência por dentro — 2026-12-28
 
 Só frontend. **Sem push, deploy nem migration.** Desenho em `docs/superpowers/specs/2026-12-28-luz-do-equipamento-design.md`; change `equipment-light-colours`; regra no SPEC 10.3.1. Substitui a cor por tier e o contorno por essência da entrada "Essência brilha na sua cor" abaixo.

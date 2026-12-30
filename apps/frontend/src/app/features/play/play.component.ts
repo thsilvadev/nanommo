@@ -25,7 +25,8 @@ import { Subscription, auditTime, filter, merge, tap } from 'rxjs';
 import { MailArrivalNoticeComponent } from './mail-arrival-notice.component';
 import { GrindInfo } from './components';
 import { PartyPanelComponent } from './party-panel.component';
-import { PartyInvitePopupComponent } from './party-invite-popup.component';
+import { SocialPopupComponent } from '../social/social-popup.component';
+import { SocialStore } from '../../core/social.store';
 import { PartyStore } from '../../core/party.store';
 import { TownStore } from '../../core/town.store';
 import { TOWN_SCENE_ENV } from './town-scene/town-scene.types';
@@ -50,7 +51,7 @@ export function partyEventReads(payload: any): { snapshot: boolean; state: boole
 }
 
 @Component({
-    selector: 'app-play', standalone: true, imports: [EmblemIconComponent, CommonModule, RouterOutlet, PartyPanelComponent, PartyInvitePopupComponent, GrindInfo, GameSettingsComponent, MailArrivalNoticeComponent, GameLoadingScreenComponent, NotificationMessagesComponent, ItemObtainedToastComponent, SoulTokenPillComponent, WindowLayerComponent, LessonTipComponent],
+    selector: 'app-play', standalone: true, imports: [EmblemIconComponent, CommonModule, RouterOutlet, PartyPanelComponent, SocialPopupComponent, GrindInfo, GameSettingsComponent, MailArrivalNoticeComponent, GameLoadingScreenComponent, NotificationMessagesComponent, ItemObtainedToastComponent, SoulTokenPillComponent, WindowLayerComponent, LessonTipComponent],
     providers: [ArenaMonsterWarmup, CharacterFaceService],
     templateUrl: './play.component.html', styleUrl: './play.component.css'
 })
@@ -59,6 +60,7 @@ export class PlayComponent implements OnInit, OnDestroy {
     readonly party = inject(PartyStore); readonly town = inject(TownStore); readonly auth = inject(AuthStore); readonly vendor = inject(VendorStore); readonly character = inject(CharacterStore); private readonly battle = inject(BattleStore);
     private readonly inventory = inject(InventoryStore); private readonly catalog = inject(CatalogService); private readonly api = inject(ApiService); private readonly socket = inject(GameSocketService); readonly localeService = inject(LocaleService);
     private readonly router = inject(Router); readonly browserNotifications = inject(BrowserNotificationsService); private readonly gameAudio = inject(GameAudioService); private readonly loginMusic = inject(LoginMusicService); readonly progression = inject(ProgressionStore); private readonly quests = inject(QuestsStore);
+    private readonly social = inject(SocialStore);
     readonly mailArrivalNotice = signal<any|null>(null);
     readonly hideFutureMailArrivalNotices = signal(this.readMailArrivalPreference());
     private mailArrivalSubscription?: Subscription;
@@ -84,7 +86,7 @@ export class PlayComponent implements OnInit, OnDestroy {
     ngOnInit() {
       void this.loginMusic.fadeOut(500); void this.browserNotifications.syncExistingSubscription(); void this.patchNotes.load();
       this.socket.connect();
-      this.party.start(); this.town.start();
+      this.party.start(); this.social.start(); this.town.start();
       this.actions.start(this.socket,async()=>{
         const [confirmed,inventoryVersion]=await Promise.all([this.character.loadForConfirmation(),this.inventory.loadForConfirmation()]);
         if(!confirmed||inventoryVersion===undefined||this.character.state()!=='loaded'||this.inventory.state()!=='loaded'||Number(this.character.character()?.stateVersion??-1)<confirmed.stateVersion||this.inventory.confirmedRevision<inventoryVersion)throw new Error('Confirmation unavailable');
@@ -141,7 +143,7 @@ export class PlayComponent implements OnInit, OnDestroy {
       });
       void Promise.all([this.character.load(), this.inventory.load(), this.battle.load(), this.catalog.load()]).then(() => { void this.progression.loadMastery(); void this.quests.fresh().catch(() => undefined); });
     }
-    ngOnDestroy() { this.actions.stop(); this.partyResourceSubscription?.unsubscribe(); this.party.stop(); this.town.stop(); this.battle.unbindEvents(); this.mailArrivalSubscription?.unsubscribe(); this.gameAudio.destroy(); }
+    ngOnDestroy() { this.actions.stop(); this.partyResourceSubscription?.unsubscribe(); this.party.stop(); this.social.stop(); this.town.stop(); this.battle.unbindEvents(); this.mailArrivalSubscription?.unsubscribe(); this.gameAudio.destroy(); }
     go(path: string) { void this.router.navigateByUrl(path) } is(path: string) { return this.router.url.split('?')[0] === path }
     xpWidth() { const c = this.character.character(); return c?.xpToNext ? Math.max(0, Math.min(100, c.xp / c.xpToNext * 100)) : 0 }
     xpTitle() { const c = this.character.character(); return c ? `XP ${c.xp} / ${c.xpToNext}` : 'XP' }

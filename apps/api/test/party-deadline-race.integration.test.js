@@ -9,7 +9,7 @@ const db=new DataSource({type:'postgres',host:'127.0.0.1',port:55439,username:'p
  await db.initialize();const rows=await db.query(`SELECT c.id FROM characters c LEFT JOIN party_members m ON m."characterId"=c.id LEFT JOIN active_battle_participants a ON a."characterId"=c.id WHERE m."characterId" IS NULL AND a."characterId" IS NULL LIMIT 1`);assert(rows.length);const id=rows[0].id;
  await db.query('DELETE FROM battle_queue_entries WHERE "characterId"=$1',[id]);await db.query('DELETE FROM character_action_intents WHERE "characterId"=$1',[id]);await db.query('UPDATE characters SET "unspentAttributePoints"=5 WHERE id=$1',[id]);
  const original=(await db.query('SELECT str FROM characters WHERE id=$1',[id]))[0].str;
- const shared=new SharedBattleService(db,{}, {}, {}, {}, {}),party=new PartyService(db,{}, {},shared),requestId=randomUUID();
+ const shared=new SharedBattleService(db,{}, {}, {}, {}, {}),party=new PartyService(db,{}, {},shared,{claim:async()=>true,release:async()=>{}},{assertCanReach:async()=>{}}),requestId=randomUUID();
  await db.query(`INSERT INTO encounter_clocks("ownerKind","ownerId","mapId","searchStartedAt","dueAt",seed,status,roster) VALUES('character',$1,'field',clock_timestamp(),clock_timestamp()+interval '1 second','race','searching','[]') ON CONFLICT("ownerKind","ownerId") DO UPDATE SET status='searching',"dueAt"=EXCLUDED."dueAt",seed='race'`,[id]);
  await party.serialized([id],async ctx=>{
    await shared.enqueue(ctx,id,requestId,'attributes',{str:1});
@@ -38,7 +38,7 @@ const db=new DataSource({type:'postgres',host:'127.0.0.1',port:55439,username:'p
  await db.query(`INSERT INTO party_invites(id,"inviterId","candidateId",mode,status,"expiresAt","clientRequestId") VALUES($1,$2,$3,'manual','accepted',clock_timestamp()+interval '1 minute',$1::uuid::text)`,[invite,leader.id,candidate.id]);
  // A real field deadline must still win. Town search clocks are obsolete and now reconciled.
  await db.query(`INSERT INTO encounter_clocks("ownerKind","ownerId","mapId","searchStartedAt","dueAt",seed,status,roster) VALUES('character',$1,'party_deadline_field',clock_timestamp(),clock_timestamp()+interval '1 second','join-race','searching','[]')`,[leader.id]);
- const joinParty=new PartyService(db,{}, {getMapById:()=>({type:'grind'})},shared);
+ const joinParty=new PartyService(db,{}, {getMapById:()=>({type:'grind'})},shared,{claim:async()=>true,release:async()=>{}},{assertCanReach:async()=>{},blockedPairs:async()=>new Set()});
  const changed=joinParty.changed.bind(joinParty);
  joinParty.changed=async ctx=>{await changed(ctx);await ctx.manager.query('SELECT pg_sleep(1.1)');};
  await joinParty.tryAccepted();

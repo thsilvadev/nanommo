@@ -4,6 +4,7 @@ import { BullModule } from '@nestjs/bull';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { MapKillCounter, Character, User } from '../../database/entities';
 import { MapController } from './map.controller';
+import { WorldController } from './world.controller';
 import { MapService } from './map.service';
 import { DataModule } from '../data/data.module';
 import { BattleModule } from '../battle/battle.module';
@@ -31,7 +32,7 @@ import { QuestModule } from '../quests/quest.module';
     TownModule,
     QuestModule,
   ],
-  controllers: [MapController],
+  controllers: [MapController, WorldController],
   providers: [MapService, ...(process.env.BATTLE_QUEUE_MAINTENANCE_ONLY === 'true' ? [] : [WorldActivityProcessor])],
   exports: [MapService],
 })

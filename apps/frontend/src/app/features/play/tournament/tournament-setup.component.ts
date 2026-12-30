@@ -14,6 +14,7 @@ import { ItemTooltipComponent } from '../../../shared/item-tooltip.component';
 import { GambitEditorComponent } from '../../gambit/gambit-editor.component';
 import { portraitEquipment, portraitHandTypes, portraitModel, portraitRefinement } from '../character-portrait';
 import { TooltipPositionDirective } from '../tooltip-position.directive';
+import { TournamentCountdownComponent } from './tournament-countdown.component';
 import { TournamentPadlockComponent } from './tournament-padlock.component';
 import { AutosaveQueue, autosaveLabel, type AutosaveStatus } from './autosave-queue';
 
@@ -55,7 +56,7 @@ const POLL_MS = 3000;
  */
 @Component({
   standalone: true, selector: 'app-tournament-setup',
-  imports: [EssenceGlowDirective, CommonModule, GambitEditorComponent, TournamentPadlockComponent, CharacterViewerComponent, ItemTooltipComponent, TooltipPositionDirective],
+  imports: [EssenceGlowDirective, CommonModule, GambitEditorComponent, TournamentPadlockComponent, TournamentCountdownComponent, CharacterViewerComponent, ItemTooltipComponent, TooltipPositionDirective],
   templateUrl: './tournament-setup.component.html', styleUrls: ['./tournament-setup.component.css', './tournament-setup-gear.css', './tournament-setup-courtesy.css'],
 })
 export class TournamentSetupComponent implements OnInit, OnDestroy {
@@ -334,7 +335,8 @@ export class TournamentSetupComponent implements OnInit, OnDestroy {
     return (this.state?.gambits ?? []).flatMap((line: any, index: number) => unavailable(line) ? [index + 1] : []);
   }
   protected skillName(id: string): string { return this.catalog.skills().find(skill => skill.id === id)?.name ?? id; }
-  protected seconds(deadline: string) { return Math.max(0, Math.ceil((Date.parse(deadline) - Date.now() - this.offset) / 1000)); }
+  /** The server's clock (the deadline's time base). */
+  protected readonly serverClock = () => Date.now() + this.offset;
   protected lockTitle(): string {
     if (!this.inPreparation) return this.locale.t('Only during tournament preparation');
     if (this.locked) return this.locale.t('Setup locked for this tournament');

@@ -36,8 +36,8 @@
 :host(.arena-chat) .idle-chat:not(:hover):not(:focus-within) .chat-title-group strong { color:#f0cf8a; }
 :host(.arena-chat) .idle-chat:not(:hover):not(:focus-within) .connected-users { color:#a9e8a5; }
 :host(.arena-chat) .idle-chat:not(:hover):not(:focus-within) .chat-row time { color:#f3e9d6; }
-:host(.arena-chat) .idle-chat:not(:hover):not(:focus-within) .chat-row b { color:#f0cf8a; }
-:host(.arena-chat) .idle-chat:not(:hover):not(:focus-within) .chat-row:not(.journal-row, .craft-row, .market-row, .announce-row) span { color:#fff6e4; }
+:host(.arena-chat) .idle-chat:not(:hover):not(:focus-within) .chat-row:not(.whisper-row, .party-row) b { color:#f0cf8a; }
+:host(.arena-chat) .idle-chat:not(:hover):not(:focus-within) .chat-row:not(.journal-row, .craft-row, .market-row, .announce-row, .whisper-row, .party-row) span { color:#fff6e4; }
 :host(.arena-chat) .idle-chat:not(:hover):not(:focus-within) .chat-compose input { background:#0806058c; border-color:transparent; }
 :host(.arena-chat) .idle-chat:not(:hover):not(:focus-within) .chat-compose input::placeholder { color:#d8c9ae; }
 /* Text size, filters and Send wait for the pointer; touch screens have none, so there they stay. */

@@ -48,7 +48,7 @@ describe('Town NPC selection state', () => {
     store.dialogue = signal<any>(null);
     store.questInteraction = signal<any>(null);
     store.questSpeechOverride = signal<any>(null);
-    store.questBusy = signal(false);
+    store.questBusy = signal(false); store.talkFailure = signal(null);
     store.questInteractionResolved = signal(false);
     store.questInteractionLoading = signal(false);
     store.questInteractionRequestSequence = 0;
@@ -242,7 +242,7 @@ describe('Quest turn-in with a full bag', () => {
     store.api = { post: jasmine.createSpy('post').and.returnValue({ toPromise: () => Promise.reject(full) }) };
     store.notices = { error: jasmine.createSpy('error') };
     store.locale = { t: (text: string) => `t(${text})` };
-    store.questBusy = signal(false); store.error = signal<string | null>(null); store.notifications = { acknowledge: async () => undefined };
+    store.questBusy = signal(false); store.talkFailure = signal(null); store.error = signal<string | null>(null); store.notifications = { acknowledge: async () => undefined };
     store.questSpeechOverride = signal(null); store.questInteraction = signal(null);
     return store;
   }
@@ -260,6 +260,36 @@ describe('Quest turn-in with a full bag', () => {
   });
 });
 
+
+describe('An answer that arrives after leaving the NPC', () => {
+  it('is not said by the next one', async () => {
+    let answer: (value: unknown) => void = () => {};
+    const store: any = Object.create(VendorStore.prototype);
+    store.selections = 0;
+    store.api = { post: () => ({ toPromise: () => new Promise((resolve) => { answer = resolve; }) }) };
+    store.character = store.inventory = { load: async () => {} };
+    for (const name of ['questBusy', 'busy']) store[name] = signal(false);
+    for (const name of ['talkFailure', 'error', 'questSpeechOverride']) store[name] = signal(null);
+    store.dialogue = signal<any>({ npcId: 'marcelus', nodeId: 'n' }); store.questInteraction = signal<any>(null);
+    const asked = store.chooseDialogue('hi');
+    store.selections++; store.dialogue.set(null);
+    answer({ npcId: 'marcelus', npcText: 'Bless you.' }); await asked;
+    expect(store.dialogue()).toBeNull();
+  });
+
+  it('nor is its error', async () => {
+    let refuse: (value: unknown) => void = () => {};
+    const store: any = Object.create(VendorStore.prototype);
+    store.selections = 0;
+    store.api = { get: () => ({ toPromise: () => new Promise((_, reject) => { refuse = reject; }) }) };
+    store.questBusy = signal(false);
+    for (const name of ['talkFailure', 'error', 'questSpeechOverride', 'questInteraction']) store[name] = signal(null);
+    const asked = store.startQuestOffer('q');
+    store.selections++;
+    refuse({ error: { message: 'Too far.' } }); await asked;
+    expect([store.talkFailure(), store.error()]).toEqual([null, null]);
+  });
+});
 
 describe('Whole-stack Vendor sales', () => {
   const potion = { id: 'pot_hp_small', type: 'consumable', stackable: true, marketBasePrice: 5 };

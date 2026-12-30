@@ -1,0 +1,20 @@
+[
+  {"x": -5.6, "y": 3.85, "repaint": "gate-shore", "scene": "a sunny sandy cove under the city: clean beach, a few palms and boulders, clear turquoise shallows, a small wooden jetty with one rowing boat; the cobbled causeway from the city gate comes down to a small stone quay"},
+  {"x": -5.5, "y": 3.4, "repaint": "gate-shore", "scene": "a sunny sandy cove under the city: clean beach, a few palms and boulders, clear turquoise shallows, a small wooden jetty with one rowing boat; the cobbled causeway from the city gate comes down to a small stone quay"},
+  {"x": -4.95, "y": 3.05, "repaint": "gate-shore", "scene": "a steep mountain with a snowy top and grey rock below, the sandy beach at its foot on the west, the cracked dark earth and the red earth on the east"},
+  {"x": -4.95, "y": 2.65, "repaint": "gate-shore", "scene": "the lower peaks of the same snowy mountain, grey cliffs, bushes at the foot"},
+  {"x": -1.95, "y": -2.75, "repaint": "bridge-water", "scene": "the wide river flows under the old stone bridge with its two arches; one same clear blue water before, under and after the bridge, soft current lines"},
+  {"x": -1.45, "y": -2.95, "repaint": "bridge-water", "scene": "the river opens into the bay: its blue turns little by little into the bright turquoise of the sea, no border between them; green rocky banks"},
+  {"x": -1.05, "y": -0.35, "repaint": "fields", "scene": "a farm clearing in the wood beside the dirt road: a golden wheat field with irregular rounded edges and visible rows, a fence, two haystacks, grass all round it before the trees begin"},
+  {"x": -0.05, "y": -1.0, "repaint": "fields", "scene": "meadow with golden wheat fields of irregular rounded shape following the slope, visible rows, a grassy edge, a farm track between them, a fence, haystacks"},
+  {"x": -0.05, "y": -1.3, "repaint": "fields", "scene": "the same wheat fields and meadow, a few trees"},
+  {"x": -0.05, "y": 2.75, "repaint": "sierra-houses", "scene": "sunny meadow with four small cottages, stone or timber walls and red tiled roofs, each with a yard, fences, a dirt track, single trees"},
+  {"x": -0.05, "y": 2.4, "repaint": "sierra-houses", "scene": "sunny meadow with three small cottages with red tiled roofs, two ploughed fields with green rows, fences, a dirt track, single trees"},
+  {"x": -5.0, "y": 3.0, "repaint": "dry-ground", "scene": "flat dry cracked grey-brown earth with thin patches of snow, two or three bare grey stone pillars, a dead tree, a rock with bronze veins, a worn track; open walkable ground, no mountain; a narrow sandy bank on the west, the red earth beginning on the east"},
+  {"x": -4.65, "y": 3.0, "repaint": "dry-ground", "scene": "flat dry cracked grey-brown earth with thin patches of snow, two or three bare grey stone pillars, a dead tree, a rock with bronze veins, a worn track; open walkable ground, no mountain; a narrow sandy bank on the west, the red earth beginning on the east"},
+  {"x": -5.0, "y": 2.6, "repaint": "dry-ground", "scene": "the dry cracked ground ends in the south at the foot of a grey rock ridge with bushes, no snow; a narrow sandy bank on the west"},
+  {"x": -4.65, "y": 2.6, "repaint": "dry-ground", "scene": "the red earth on the east, the grey rock ridge on the south, green trees at its foot"},
+  {"x": -6.25, "y": 3.95, "repaint": "cove", "scene": "a sunny cove beside the rocky foot of the sea wall: clear turquoise navigable water, two clean grey boulders with soft foam, a strip of sand with palms; no blurred shapes"},
+  {"x": -1.95, "y": -2.6, "repaint": "river-bank", "scene": "the wide blue river with soft current lines and a natural brown earth bank with bushes and stones, one same light blue from bank to bank, no dark stain; the old stone bridge with its two arches as it is now"},
+  {"x": -4.64, "y": 2.78, "repaint": "red-edge", "scene": "where the dry grey-brown cracked earth turns into bare red earth, small stones and tufts of dry grass; in the lower part a low grey rock ridge with bushes; no snow, no white or blue patches"}
+]

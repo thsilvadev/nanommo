@@ -6,16 +6,17 @@
         <div *ngIf="teleportActivity() as teleport" class="activity-gauge teleporting" role="progressbar" [attr.aria-label]="locale.t('Teleporting…')" [attr.aria-valuenow]="teleportProgress()" aria-valuemin="0" aria-valuemax="100">
           <div class="activity-gauge-fill" [style.width.%]="teleportProgress()"></div><strong>{{locale.t('Teleporting…')}}{{teleport.paused ? ' · '+locale.t('Paused during battle') : ''}}</strong>
         </div>
-        <div *ngIf="!teleportActivity() && activityGaugeVisible()" class="activity-gauge" [class.traveling]="activityKind()==='traveling'" [class.gathering]="activityKind()==='gathering'" role="progressbar" [attr.aria-label]="activityLabel()" [attr.aria-valuenow]="activityProgress()" aria-valuemin="0" aria-valuemax="100">
+        <div *ngIf="!teleportActivity() && activityGaugeVisible()" class="activity-gauge" [class.traveling]="activityKind()==='traveling'" [class.gathering]="activityKind()==='gathering'" [class.paused]="activityPaused()" role="progressbar" [attr.aria-label]="activityLabel()" [attr.aria-valuenow]="activityProgress()" aria-valuemin="0" aria-valuemax="100">
           <div class="activity-gauge-fill" [style.width.%]="activityProgress()"></div>
           <strong>{{activityLabel()}}</strong>
         </div>
-        <span *ngIf="character.character()?.currentMapId">Players in map: {{playersInMap()}}</span>
+        <app-players-button *ngIf="character.character()?.currentMapId" [count]="playersInMap()" />
       </div>
     </div>
+    @if (players.open() && playersInMap() > 1) { <app-players-panel [count]="playersInMap()" [mapId]="character.character()!.currentMapId!" /> }
     <!-- Kept mounted while in a town: switching map/town only hides it (and pauses its render loop). -->
     <div *ngIf="inTownScene()" class="town-scene-area" [class.town-scene-area--hidden]="viewMode()!=='town'" [attr.aria-hidden]="viewMode()!=='town' ? 'true' : null">
-      <app-town-scene [bottomInset]="bottomInset()" [mapId]="character.character()!.currentMapId" [active]="viewMode()==='town'" [selection]="townSelection()" [npcMarks]="guide.marks()" (npcSelected)="onTownNpcSelected($event)" (characterSelected)="onTownCharacterSelected($event)" />
+      <app-town-scene [bottomInset]="bottomInset()" [mapId]="character.character()!.currentMapId" [active]="viewMode()==='town'" [selection]="townSelection()" [npcMarks]="guide.marks()" (npcSelected)="onTownNpcSelected($event)" (groundClicked)="onTownGroundClicked()" (characterSelected)="onTownCharacterSelected($event)" />
     </div>
     <!-- Battle arena (non-town maps): mounted on first use, then only hidden (it stops rendering). -->
     <app-arena-scene *ngIf="arenaMounted()" [bottomInset]="bottomInset()" [class.arena-hidden]="viewMode()!=='arena'" [attr.aria-hidden]="viewMode()!=='arena' ? 'true' : null" [active]="viewMode()==='arena'" [mapId]="character.character()?.currentMapId ?? null" />
@@ -25,11 +26,13 @@
       <app-town-view-toggle *ngIf="inTownScene()" class="town-view-toggle" [mode]="$any(viewMode())" [highlight]="tripHint() === 'map-button'" [news]="mapHasQuestNews()" (modeChange)="setViewMode($event)" />
       @for (window of windows.available(); track window.id) { <app-window-button [window]="window" /> }
     </div>
+    @if (inTownScene() && viewMode() === 'town') { <app-npc-dialogue [bottomInset]="bottomInset()" /> }
     @if (tripHint() !== 'map-button') { <app-quest-tracker /> }
     <!-- Kept mounted in the town view (only hidden): recreating it re-requested and re-decoded the map art on every switch. -->
-    <div #world class="world" [class.world--hidden]="viewMode()!=='map'" [attr.aria-hidden]="viewMode()!=='map' ? 'true' : null" [style.transform]="'translate3d('+(-cameraX()*zoom())+'px,'+(-cameraY()*zoom())+'px,0) scale('+zoom()+')'">
+    <div #world class="world" [class.world--hidden]="viewMode()!=='map'" [attr.aria-hidden]="viewMode()!=='map' ? 'true' : null" [style.--pin-scale]="zoom()>1?1/zoom():1" [style.transform]="'translate3d('+(-cameraX()*zoom())+'px,'+(-cameraY()*zoom())+'px,0) scale('+zoom()+')'">
       <div class="map-clouds"></div>
       <img class="world-art" [src]="mapArtUrl" alt="" draggable="false" decoding="async">
+      @if (showWorldPlayers()) { <app-world-tiles [camera]="mapCamera()" [revealed]="revealedSquares()" /> }
       <ng-container *ngFor="let cell of fogCells; trackBy: trackCell">
         <div class="fog-cell" *ngIf="!gmTeleport.enabled() && !isRevealed(cell.x,cell.y)" [style.left.px]="cell.col*153" [style.top.px]="cell.row*153" aria-hidden="true"></div>
       </ng-container>
@@ -43,6 +46,9 @@
       </button>
       <img *ngIf="currentMap()" class="location-pin" src="/assets/maps/pinpoint.svg" alt="Current location" [style.animation]="character.character()?.travelIntent ? 'none' : null" [style.left.px]="locationPinPosition().x" [style.top.px]="locationPinRenderY()">
     </div>
+    @if (showWorldPlayers() && character.character(); as me) {
+      <app-world-players [characterId]="me.id" [spots]="mapSpots()" [camera]="mapCamera()" [marked]="markedMaps()" (approach)="zoomToTile($event)" />
+    }
     @if (returnedHungry() || (departureNeedsFood() && character.character()?.hungry)) {
       <app-hunger-help class="at-map" [leavingTown]="true" [returnedToTown]="returnedHungry()" (pointerdown)="$event.stopPropagation()" />
     }

@@ -1,6 +1,6 @@
 import { CommonModule } from '@angular/common';
 import { OnlineCountStore } from '../../core/online-count.store';
-import { AfterViewInit, Component, ElementRef, OnDestroy, OnInit, ViewChild, computed, effect, inject, input, model, signal } from '@angular/core';
+import { AfterViewInit, Component, ElementRef, OnDestroy, OnInit, ViewChild, computed, effect, inject, input, model, signal, untracked } from '@angular/core';
 import { Subscription } from 'rxjs';
 import { ApiService } from '../../core/api.service';
 import { GameSocketService } from '../../core/game.socket.service';
@@ -11,15 +11,30 @@ import { TownStore } from '../../core/town.store';
 import { CatalogService } from '../../core/catalog.service';
 import { GmTeleportStore } from '../../core/gm-teleport.store';
 import { formatServerAnnounce } from '../../core/server-announce-text';
+import type { ChatItem } from '../../core/chat-items';
+import { PartyStore } from '../../core/party.store';
+import { SocialStore } from '../../core/social.store';
+import { errorCode, socialText } from '../../core/social-text';
 import { isTypingTarget } from '../../shared/typing-target';
+import { parseChatCommand, whisperTargetWhileTyping } from './chat/chat-command';
+import { ChatDraftStore, MAX_CHAT_LENGTH } from './chat/chat-draft.store';
+import { ChatLineComponent } from './chat/chat-line.component';
+
+type SendChannel = 'global' | 'whisper' | 'party';
+const CHANNELS = ['global', 'whisper', 'party', 'journal', 'crafts', 'market'] as const;
+/** Lines kept of each channel, and while the player reads further up: nothing leaves from above what is being read. */
+const KEPT_LINES = 40, KEPT_WHILE_READING = 200;
 
 type ChatRow = {
   id: string;
-  channel: 'global' | 'journal' | 'crafts' | 'market';
+  channel: typeof CHANNELS[number];
   message: string;
   sentAt: string;
   username?: string;
   characterId?: string;
+  senderCharacterId?: string;
+  targetName?: string;
+  items?: ChatItem[];
   severity?: 'success' | 'error' | 'tournament';
   /** `server_announce` (yellow, also on screen) or `event_find` (yellow, chat only). */
   type?: string;
@@ -30,7 +45,7 @@ type ChatRow = {
 @Component({
   selector: 'app-idle-chat',
   standalone: true,
-  imports: [CommonModule],
+  imports: [CommonModule, ChatLineComponent],
   templateUrl: './idle-chat.component.html',
   styleUrl: './idle-chat.component.css',
   styles: [`
@@ -39,6 +54,15 @@ type ChatRow = {
     .chat-toggle:focus-visible { outline:2px solid #ffd36a; outline-offset:1px; }
     .chat-unread { color:#ffd36a; font:bold 11px Arial; letter-spacing:0; white-space:nowrap; }
     .chat-history.chat-closed { display:none; }
+    .chat-new { align-self:center; flex:none; margin:-26px 0 2px; z-index:1; padding:3px 12px; background:#3a2815; border:1px solid #c49a50; border-radius:10px; color:#ffd36a; font:12px Arial; cursor:pointer; text-shadow:none; }
+    .chat-channel { display:flex; flex:none; }
+    .chat-compose .chat-channel button { min-width:0; padding:0 9px; background:#17110d; border:1px solid #493521; color:#a8926f; font:12px Arial; cursor:pointer; }
+    .chat-compose .chat-channel button[aria-pressed=true] { background:#3a2815; border-color:#c49a50; color:#ffd36a; }
+    .chat-compose .chat-channel button.party-channel[aria-pressed=true] { background:#12302b; border-color:#4fa596; color:#8fe3d2; }
+    .chat-compose input.to-party { border-color:#4fa596 !important; color:#a9efe0; }
+    .chat-compose input.to-one { border-color:#d86aa9 !important; background:#2d1022 !important; color:#ffc4e4; }
+    .chat-row.whisper-row b, .chat-row.whisper-row span { color:#ff9ed2; }
+    .chat-row.party-row b, .chat-row.party-row span { color:#8fe3d2; }
     /* The world map is bright: text alone would not read there. */
     :host(.over-map) .idle-chat:not(:hover):not(:focus-within) { background:linear-gradient(90deg,#100d0bc4,#100d0ba0 55%,#100d0b38) border-box; }
   `],
@@ -62,15 +86,27 @@ export class IdleChatComponent implements OnInit, AfterViewInit, OnDestroy {
   readonly journalEnabled = signal(localStorage.getItem('nanommo.chat.journal.enabled') !== 'false');
   readonly marketEnabled = signal(localStorage.getItem('nanommo.chat.market.enabled') !== 'false');
   setMarketEnabled(enabled: boolean): void { this.marketEnabled.set(enabled); localStorage.setItem('nanommo.chat.market.enabled', String(enabled)); if (enabled) this.scrollToBottom(); }
-  readonly draft = signal('');
+  readonly draft = inject(ChatDraftStore);
+  readonly party = inject(PartyStore);
+  private readonly social = inject(SocialStore);
+  private readonly me = computed(() => this.characters.character()?.id ?? null);
+  private readonly inParty = computed(() => this.party.party()?.id ?? null);
+  /** Who sent me the last private message: `/r` answers them. */
+  readonly replyTo = computed(() => this.messages().filter(row => row.channel === 'whisper' && !!row.senderCharacterId && row.senderCharacterId !== this.me() && !this.social.isBlocked(row.senderCharacterId)).at(-1)?.username ?? null);
+  readonly whisperTarget = computed(() => whisperTargetWhileTyping(this.draft.text()));
+  readonly placeholder = computed(() => this.locale.t(this.draft.channel() === 'party' ? 'Message the group…' : 'Message Global…'));
+  /** Scrolled up to read. */
+  private readonly reading = signal(false);
+  /** Something arrived below what is being read. */
+  readonly newBelow = signal(false);
   readonly sending = signal(false);
   readonly error = signal('');
   readonly fontSizeLevel = signal(Math.max(0, Math.min(2, Number(localStorage.getItem('nanommo.chat.font-size') ?? 0) || 0)));
   readonly visibleMessages = computed(() => this.messages()
     .filter(row => (row.channel !== 'journal' || this.journalEnabled()) && (row.channel !== 'crafts' || this.craftsEnabled()) && (row.channel !== 'market' || this.marketEnabled()))
-    .slice(-40));
+    .filter(row => !this.social.isBlocked(row.senderCharacterId))
+    .slice(this.reading() ? -KEPT_WHILE_READING : -KEPT_LINES));
   private readonly subscriptions: Subscription[] = [];
-  private wasAtBottom = true;
   private viewReady = false;
   private noticeSeq = 0;
   private historyInFlight: Promise<void> | null = null;
@@ -84,6 +120,22 @@ export class IdleChatComponent implements OnInit, AfterViewInit, OnDestroy {
 
   constructor(private readonly api: ApiService, private readonly socket: GameSocketService) {
     effect(() => { if (!this.closed()) { this.unread.set(0); this.scrollToBottom(); } }, { allowSignalWrites: true });
+    effect(() => {
+      const party = this.inParty(), known = this.party.loaded();
+      untracked(() => { if (party) void this.loadPartyHistory(); else if (known) this.draft.leaveParty(); });
+    }, { allowSignalWrites: true });
+    effect(() => { const me = this.me(); if (me) untracked(() => this.draft.writtenBy(me)); }, { allowSignalWrites: true });
+    effect(() => { if (this.draft.wantsFocus()) untracked(() => this.focusDraft()); }, { allowSignalWrites: true });
+  }
+
+  /** The cursor at the end of the line, as another screen left it. */
+  private focusDraft(): void {
+    const field = this.field?.nativeElement;
+    if (!field) return; // ngAfterViewInit comes back here
+    this.draft.wantsFocus.set(false);
+    field.value = this.draft.text();
+    field.focus();
+    field.setSelectionRange(field.value.length, field.value.length);
   }
 
   /** Over the canvas, Enter goes to the message field (letters are window keys) and Esc leaves it. */
@@ -101,19 +153,22 @@ export class IdleChatComponent implements OnInit, AfterViewInit, OnDestroy {
   }
 
   ngOnInit(): void {
+    this.draft.onScreen.set(true);
     this.socket.connect();
     this.subscriptions.push(this.socket.on<ChatRow>('chat:message').subscribe(row => this.append(row)));
     this.subscriptions.push(this.socket.on<{ connectedUsersOnline: number }>('chat:connectedUsers').subscribe(payload => {
       this.onlineCount.set(Number(payload?.connectedUsersOnline));
     }));
     this.subscriptions.push(this.socket.on<ChatRow>('chat:journal').subscribe(row => this.append({ ...row, channel: 'journal' })));
-    this.subscriptions.push(this.notices.notices$.subscribe(notice => this.appendLocalError(notice.message)));
-    this.subscriptions.push(this.socket.on<{ candidateName?: string | null; reason?: string }>('party:inviteDeclined').subscribe(notice => {
-      const text = notice?.reason === 'expired' ? '{name} did not answer the invite.' : '{name} declined the invite.';
+    this.subscriptions.push(this.notices.notices$.subscribe(notice => this.appendLocal(notice.message, notice.severity)));
+    this.subscriptions.push(this.socket.on<{ candidateName?: string | null; reason?: string; mode?: string }>('party:inviteDeclined').subscribe(notice => {
+      const text = notice?.mode === 'request'
+        ? notice.reason === 'expired' ? '{name} did not answer your request to join the group.' : notice.reason === 'cancelled' ? 'Your request to join the group is no longer valid.' : '{name} declined your request to join the group.'
+        : notice?.reason === 'expired' ? '{name} did not answer the invite.' : '{name} declined the invite.';
       this.notices.error(this.locale.t(text).replace('{name}', notice?.candidateName || '?'));
     }));
     this.subscriptions.push(this.socket.onConnectionState().subscribe(state => {
-      if (state === 'connected') { void this.loadHistory(); void this.gmTeleport.refreshFor(this.characters.character()?.id); }
+      if (state === 'connected') { void this.loadHistory(); if (this.inParty()) void this.loadPartyHistory(); void this.gmTeleport.refreshFor(this.characters.character()?.id); }
     }));
     void this.loadHistory();
   }
@@ -121,9 +176,10 @@ export class IdleChatComponent implements OnInit, AfterViewInit, OnDestroy {
   ngAfterViewInit(): void {
     this.viewReady = true;
     this.scrollToBottom();
+    if (this.draft.wantsFocus()) setTimeout(() => this.focusDraft());
   }
 
-  ngOnDestroy(): void { for (const subscription of this.subscriptions) subscription.unsubscribe(); }
+  ngOnDestroy(): void { this.draft.onScreen.set(false); for (const subscription of this.subscriptions) subscription.unsubscribe(); }
 
   loadHistory(): Promise<void> {
     if (this.historyInFlight) return this.historyInFlight;
@@ -147,9 +203,16 @@ export class IdleChatComponent implements OnInit, AfterViewInit, OnDestroy {
     return { rows: [], error: message };
   }
 
+  /** Only what was said since I joined; the server knows which group. */
+  private async loadPartyHistory(): Promise<void> {
+    const rows = await this.api.get<ChatRow[]>('/chat/history/party?limit=40').toPromise().catch(() => null);
+    if (!rows?.length) return;
+    this.merge(rows);
+    if (!this.reading()) this.scrollToBottom();
+  }
+
   private async readHistory(): Promise<void> {
-    const followBottom = this.wasAtBottom;
-    const [globalResult, systemResult, craftResult, marketResult] = await Promise.all([
+    const [globalResult, systemResult, craftResult, marketResult, whisperResult] = await Promise.all([
       this.api.get<ChatRow[]>('/chat/history/global?limit=40').toPromise()
         .then(rows => ({ rows: rows ?? [], error: '' }))
         .catch(error => this.historyFailure(error, 'Unable to load Global chat history.')),
@@ -158,19 +221,18 @@ export class IdleChatComponent implements OnInit, AfterViewInit, OnDestroy {
         .catch(error => this.historyFailure(error, 'Unable to load System history.')),
       this.api.get<ChatRow[]>('/chat/history/crafts?limit=40').toPromise().then(rows => ({ rows: rows ?? [], error: '' })).catch(error => this.historyFailure(error, 'Unable to load Crafts history.')),
       this.api.get<ChatRow[]>('/chat/history/market?limit=40').toPromise().then(rows => ({ rows: rows ?? [], error: '' })).catch(error => this.historyFailure(error, 'Unable to load Market history.')),
+      this.api.get<ChatRow[]>('/chat/history/whisper?limit=40').toPromise().then(rows => ({ rows: rows ?? [], error: '' })).catch(error => this.historyFailure(error, 'Unable to load private messages.')),
     ]);
     this.merge([
       ...globalResult.rows,
       ...craftResult.rows,
       ...marketResult.rows,
+      ...whisperResult.rows,
       ...systemResult.rows.map(row => ({ ...row, channel: 'journal' as const })),
     ]);
-    this.error.set([globalResult.error, systemResult.error, craftResult.error, marketResult.error].filter(Boolean).join(' '));
-    if (systemResult.rows.some(row => row.severity === 'error')) {
-      this.setChannelEnabled('journal', true);
-    } else if (followBottom) {
-      this.scrollToBottom();
-    }
+    this.error.set([globalResult.error, systemResult.error, craftResult.error, marketResult.error, whisperResult.error].filter(Boolean).join(' '));
+    if (systemResult.rows.some(row => row.severity === 'error')) this.showJournal();
+    if (!this.reading()) this.scrollToBottom();
   }
 
   changeFontSize(delta: number): void {
@@ -193,38 +255,93 @@ export class IdleChatComponent implements OnInit, AfterViewInit, OnDestroy {
     if (enabled) this.scrollToBottom();
   }
 
-  onScroll(): void {
-    const el = this.history?.nativeElement;
-    if (el) this.wasAtBottom = el.scrollHeight - el.scrollTop - el.clientHeight <= 8;
+  /** The channel shown again, without moving what is being read. */
+  private showJournal(): void {
+    this.journalEnabled.set(true);
+    localStorage.setItem('nanommo.chat.journal.enabled', 'true');
   }
 
-  onDraftInput(event: Event): void { this.draft.set((event.target as HTMLInputElement).value); this.open.set(true); }
+  onScroll(): void {
+    const el = this.history?.nativeElement;
+    if (!el) return;
+    const reading = el.scrollHeight - el.scrollTop - el.clientHeight > 8;
+    if (reading === this.reading()) return;
+    this.reading.set(reading);
+    if (!reading) { this.newBelow.set(false); this.merge([]); this.scrollToBottom(); }
+  }
+
+  onDraftInput(event: Event): void {
+    const field = event.target as HTMLInputElement;
+    const before = field.value.length - (field.selectionStart ?? field.value.length);
+    const caret = this.draft.set(field.value, field.selectionStart ?? field.value.length);
+    // An item lost a piece and left whole.
+    if (caret !== null) { field.value = this.draft.text(); field.setSelectionRange(caret, caret); }
+    const replyTo = this.replyTo();
+    if (replyTo && this.draft.addressReply(replyTo)) {
+      field.value = this.draft.text();
+      field.setSelectionRange(field.value.length - before, field.value.length - before);
+    }
+    if (!field.value.trim()) this.draft.askBeforeGlobal.set(false);
+    this.open.set(true);
+  }
 
   async send(): Promise<void> {
-    const text = this.draft().trim();
+    const wire = this.draft.wire();
+    const text = wire.message.trim();
     if (!text || this.sending()) return;
-    // Slash commands are local intents: they never reach the Global channel.
-    if (text.startsWith('/')) { this.draft.set(''); await this.runCommand(text); return; }
-    if (text.length > 200) { this.error.set('Messages may contain at most 200 characters.'); return; }
+    const command = parseChatCommand(text);
+    if (command?.kind === 'whisper') {
+      if (!command.target || !command.body) { this.notices.error(this.locale.t('Write /pm, the name and the message.')); return; }
+      return this.sendLine('whisper', command.body, wire.items, command.target);
+    }
+    if (command?.kind === 'reply') {
+      const target = this.replyTo();
+      if (!target) { this.notices.error(this.locale.t('Nobody sent you a private message yet.')); return; }
+      // Whoever wrote after `/r` was typed: the player sees the name before anything goes.
+      if (!this.draft.addressReply(target)) { this.draft.set('/r '); this.draft.addressReply(target); }
+      this.notices.info(this.locale.t('Your answer goes to {name}. Press Enter again to send it.').replace('{name}', target));
+      return;
+    }
+    if (command?.kind === 'block') {
+      if (!command.name) { this.notices.error(this.locale.t('Write /block and the name.')); return; }
+      if (await this.social.block(command.name)) this.draft.clear();
+      return;
+    }
+    // Any other slash command is a local intent: it never reaches a channel.
+    if (text.startsWith('/')) { this.draft.clear(); await this.runCommand(text); return; }
+    if (this.draft.askBeforeGlobal() && this.draft.channel() === 'global') {
+      this.draft.askBeforeGlobal.set(false);
+      this.notices.error(this.locale.t('You left the group, so this line would go to the Global chat. Press Enter again to send it.'));
+      return;
+    }
+    return this.sendLine(this.draft.channel(), text, wire.items);
+  }
+
+  private async sendLine(channel: SendChannel, message: string, items: string[], target?: string): Promise<void> {
+    if (message.length > MAX_CHAT_LENGTH) { this.error.set('Messages may contain at most 200 characters.'); return; }
     if (!this.socket.connected) { this.error.set('Chat is disconnected; message was not sent.'); return; }
     this.sending.set(true);
     this.error.set('');
     try {
-      const result: any = await this.socket.emit<any>('chat:send', { channel: 'global', message: text });
+      const result: any = await this.socket.emit<any>('chat:send', { channel, message, ...(target ? { target } : {}), ...(items.length ? { items } : {}) });
       if (result?.error || result?.success === false) throw new Error(String(result?.error ?? 'Message was rejected.'));
       const accepted: any = result?.message?.id ? result.message : result;
-      if (!accepted?.id || accepted?.channel !== 'global' || typeof accepted?.message !== 'string' || !accepted?.sentAt) {
+      if (!accepted?.id || accepted?.channel !== channel || typeof accepted?.message !== 'string' || !accepted?.sentAt) {
         throw new Error('The server did not confirm this message; it was not added to chat.');
       }
       this.append(accepted);
-      this.draft.set('');
+      this.draft.clear();
+      this.scrollToBottom();
     } catch (error: any) {
       if (error?.message === 'PROHIBITED_CHAT_MESSAGE') {
-        this.draft.set('');
+        this.draft.clear();
         this.notices.error(this.locale.t('Wash your mouth out with soap!'));
-      } else {
-        this.error.set(error?.message ?? 'Message was not accepted.');
+        return;
       }
+      // The text stays, to be corrected or sent later.
+      const known = socialText(this.locale, errorCode(error), target);
+      if (known) this.notices.error(known);
+      else this.error.set(error?.message ?? 'Message was not accepted.');
     } finally {
       this.sending.set(false);
     }
@@ -264,16 +381,26 @@ export class IdleChatComponent implements OnInit, AfterViewInit, OnDestroy {
 
   /** A System line that is not an error (GM command answers); shown even if System was hidden. */
   private appendLocalNotice(message: string): void {
-    this.append({ id: `local-notice-${Date.now()}-${++this.noticeSeq}`, channel: 'journal', severity: 'success', message, sentAt: new Date().toISOString() });
-    if (!this.journalEnabled()) this.setChannelEnabled('journal', true);
+    this.appendLocal(message, 'success');
     this.scrollToBottom();
   }
 
-  private appendLocalError(message: string): void {
-    this.append({ id: `local-notice-${Date.now()}-${++this.noticeSeq}`, channel: 'journal', severity: 'error', message, sentAt: new Date().toISOString() });
+  private appendLocalError(message: string): void { this.appendLocal(message, 'error'); }
+
+  private appendLocal(message: string, severity: 'error' | 'success'): void {
+    if (!this.journalEnabled()) this.showJournal();
+    this.append({ id: `local-notice-${Date.now()}-${++this.noticeSeq}`, channel: 'journal', severity, message, sentAt: new Date().toISOString() });
   }
 
-  rowLabel(row: ChatRow): string { return row.username || 'Unknown'; }
+  rowLabel(row: ChatRow): string {
+    const name = row.username || 'Unknown';
+    if (row.channel !== 'whisper') return name;
+    return row.senderCharacterId === this.me()
+      ? this.locale.t('To {name}:').replace('{name}', row.targetName || '?')
+      : this.locale.t('From {name}:').replace('{name}', name);
+  }
+  /** Somebody wrote it: the name comes before the text. */
+  hasAuthor(row: ChatRow): boolean { return (row.channel === 'global' || row.channel === 'whisper' || row.channel === 'party') && !this.isAnnounce(row); }
 
   isAnnounce(row: ChatRow): boolean { return row.type === 'server_announce' || row.type === 'event_find' || row.type === 'essence_find'; }
 
@@ -286,44 +413,39 @@ export class IdleChatComponent implements OnInit, AfterViewInit, OnDestroy {
   trackRow(_index: number, row: ChatRow): string { return row.id; }
 
   private append(row: ChatRow): void {
-    if (!row || typeof row.message !== 'string' || !(['global', 'journal', 'crafts', 'market'] as string[]).includes(row.channel)) return;
-    const follow = this.wasAtBottom;
+    if (!row || typeof row.message !== 'string' || !(CHANNELS as readonly string[]).includes(row.channel)) return;
     const isSystemError = row.channel === 'journal' && row.severity === 'error';
     const known = this.messages().some(message => message.id === row.id);
     this.merge([row]);
-    if (this.closed() && !known && this.visibleMessages().some(message => message.id === row.id)) this.unread.update(count => count + 1);
-    if (isSystemError) {
-      // Important System errors must be visible even when the user had hidden System
-      // or scrolled up; activate the channel and bring the newest message into view.
-      const wasEnabled = this.journalEnabled();
-      this.setChannelEnabled('journal', true);
-      if (wasEnabled) this.scrollToBottom();
-    } else if (follow && this.viewReady) {
-      this.scrollToBottom();
-    }
+    // Important System errors show even when the player had hidden System.
+    if (isSystemError && !this.journalEnabled()) this.showJournal();
+    const arrived = !known && this.visibleMessages().some(message => message.id === row.id);
+    if (this.closed() && arrived) this.unread.update(count => count + 1);
+    if (this.reading()) { if (arrived) this.newBelow.set(true); }
+    else if (this.viewReady) this.scrollToBottom();
   }
 
   private merge(rows: ChatRow[]): void {
     const all = new Map<string, ChatRow>();
     for (const row of [...this.messages(), ...rows]) {
       if (!row?.id || !row.sentAt || typeof row.message !== 'string') continue;
-      const channel: ChatRow['channel'] = row.channel === 'journal' || row.channel === 'crafts' || row.channel === 'market' ? row.channel : 'global';
-      all.set(row.id, { ...row, channel });
+      all.set(row.id, { ...row, channel: CHANNELS.includes(row.channel) ? row.channel : 'global' });
     }
     const merged = [...all.values()].sort((a, b) => Date.parse(a.sentAt) - Date.parse(b.sentAt) || a.id.localeCompare(b.id));
-    const globalRows = merged.filter(row => row.channel === 'global').slice(-40);
-    const journalRows = merged.filter(row => row.channel === 'journal').slice(-40);
-    const craftRows = merged.filter(row => row.channel === 'crafts').slice(-40);
-    const marketRows = merged.filter(row => row.channel === 'market').slice(-40);
-    this.messages.set([...globalRows, ...journalRows, ...craftRows, ...marketRows].sort((a, b) => Date.parse(a.sentAt) - Date.parse(b.sentAt) || a.id.localeCompare(b.id)));
+    const kept = this.reading() ? KEPT_WHILE_READING : KEPT_LINES;
+    const wanted = new Set(CHANNELS.flatMap(channel => merged.filter(row => row.channel === channel).slice(-kept)));
+    this.messages.set(merged.filter(row => wanted.has(row)));
   }
+
+  /** The button under what is being read. */
+  toNewest(): void { this.newBelow.set(false); this.scrollToBottom(); }
 
   private scrollToBottom(): void {
     requestAnimationFrame(() => {
       const el = this.history?.nativeElement;
       if (el) {
         el.scrollTop = el.scrollHeight;
-        this.wasAtBottom = true;
+        this.reading.set(false); this.newBelow.set(false);
       }
     });
   }

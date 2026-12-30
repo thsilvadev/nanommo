@@ -24,7 +24,7 @@ const shared = new SharedBattleService(db, {}, data, {
     await manager.getRepository(entities.InventoryItem).save({ characterId, itemId, quantity, location, slotIndex: 0, instanceData });
   },
 }, {}, {});
-const party = new PartyService(db, {}, data, shared);
+const party = new PartyService(db, {}, data, shared, {}, {});
 let hero;
 async function reserve(mapId, dueAt, ownerKind = 'character', ownerId = hero.id) {
   await db.query(`INSERT INTO encounter_clocks("ownerKind","ownerId","mapId","searchStartedAt","dueAt",seed,status)

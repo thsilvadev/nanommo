@@ -1,0 +1,2038 @@
+{
+ "total": 8.84577,
+ "tries": [
+  {
+   "at": "2026-12-30T04:53:19.516Z",
+   "label": "menace-hills",
+   "size": "4K",
+   "cost": 0.12504,
+   "usage": {
+    "total_tokens": 8358,
+    "total_input_tokens": 3783,
+    "input_tokens_by_modality": [
+     {
+      "modality": "image",
+      "tokens": 3360
+     },
+     {
+      "modality": "text",
+      "tokens": 423
+     }
+    ],
+    "total_cached_tokens": 0,
+    "total_output_tokens": 3780,
+    "output_tokens_by_modality": [
+     {
+      "modality": "image",
+      "tokens": 3780
+     }
+    ],
+    "total_tool_use_tokens": 0,
+    "total_thought_tokens": 795,
+    "initial_input_tokens": 3783
+   }
+  },
+  {
+   "at": "2026-12-30T05:06:28.488Z",
+   "label": "north-east",
+   "size": "4K",
+   "cost": 0.12711,
+   "usage": {
+    "total_tokens": 8877,
+    "total_input_tokens": 4086,
+    "input_tokens_by_modality": [
+     {
+      "modality": "text",
+      "tokens": 726
+     },
+     {
+      "modality": "image",
+      "tokens": 3360
+     }
+    ],
+    "total_cached_tokens": 0,
+    "total_output_tokens": 3780,
+    "output_tokens_by_modality": [
+     {
+      "modality": "image",
+      "tokens": 3780
+     }
+    ],
+    "total_tool_use_tokens": 0,
+    "total_thought_tokens": 1011,
+    "initial_input_tokens": 4086
+   }
+  },
+  {
+   "at": "2026-12-30T05:06:30.524Z",
+   "label": "south-east",
+   "size": "4K",
+   "cost": 0.12825,
+   "usage": {
+    "total_tokens": 9144,
+    "total_input_tokens": 4230,
+    "input_tokens_by_modality": [
+     {
+      "modality": "image",
+      "tokens": 3360
+     },
+     {
+      "modality": "text",
+      "tokens": 870
+     }
+    ],
+    "total_cached_tokens": 0,
+    "total_output_tokens": 3780,
+    "output_tokens_by_modality": [
+     {
+      "modality": "image",
+      "tokens": 3780
+     }
+    ],
+    "total_tool_use_tokens": 0,
+    "total_thought_tokens": 1134,
+    "initial_input_tokens": 4230
+   }
+  },
+  {
+   "at": "2026-12-30T05:06:41.941Z",
+   "label": "west-river",
+   "size": "4K",
+   "cost": 0.12475,
+   "usage": {
+    "total_tokens": 8551,
+    "total_input_tokens": 4072,
+    "input_tokens_by_modality": [
+     {
+      "modality": "text",
+      "tokens": 712
+     },
+     {
+      "modality": "image",
+      "tokens": 3360
+     }
+    ],
+    "total_cached_tokens": 0,
+    "total_output_tokens": 3780,
+    "output_tokens_by_modality": [
+     {
+      "modality": "image",
+      "tokens": 3780
+     }
+    ],
+    "total_tool_use_tokens": 0,
+    "total_thought_tokens": 699,
+    "initial_input_tokens": 4072
+   }
+  },
+  {
+   "at": "2026-12-30T05:08:46.234Z",
+   "label": "north-east",
+   "size": "4K",
+   "cost": 0.12754,
+   "usage": {
+    "total_tokens": 9021,
+    "total_input_tokens": 4195,
+    "input_tokens_by_modality": [
+     {
+      "modality": "image",
+      "tokens": 3360
+     },
+     {
+      "modality": "text",
+      "tokens": 835
+     }
+    ],
+    "total_cached_tokens": 0,
+    "total_output_tokens": 3780,
+    "output_tokens_by_modality": [
+     {
+      "modality": "image",
+      "tokens": 3780
+     }
+    ],
+    "total_tool_use_tokens": 0,
+    "total_thought_tokens": 1046,
+    "initial_input_tokens": 4195
+   }
+  },
+  {
+   "at": "2026-12-30T05:08:49.080Z",
+   "label": "south-east",
+   "size": "4K",
+   "cost": 0.12676,
+   "usage": {
+    "total_tokens": 9033,
+    "total_input_tokens": 4339,
+    "input_tokens_by_modality": [
+     {
+      "modality": "text",
+      "tokens": 979
+     },
+     {
+      "modality": "image",
+      "tokens": 3360
+     }
+    ],
+    "total_cached_tokens": 0,
+    "total_output_tokens": 3780,
+    "output_tokens_by_modality": [
+     {
+      "modality": "image",
+      "tokens": 3780
+     }
+    ],
+    "total_tool_use_tokens": 0,
+    "total_thought_tokens": 914,
+    "initial_input_tokens": 4339
+   }
+  },
+  {
+   "at": "2026-12-30T05:09:47.249Z",
+   "label": "north-east",
+   "size": "4K",
+   "cost": 0.12789,
+   "usage": {
+    "total_tokens": 9073,
+    "total_input_tokens": 4202,
+    "input_tokens_by_modality": [
+     {
+      "modality": "image",
+      "tokens": 3360
+     },
+     {
+      "modality": "text",
+      "tokens": 842
+     }
+    ],
+    "total_cached_tokens": 0,
+    "total_output_tokens": 3780,
+    "output_tokens_by_modality": [
+     {
+      "modality": "image",
+      "tokens": 3780
+     }
+    ],
+    "total_tool_use_tokens": 0,
+    "total_thought_tokens": 1091,
+    "initial_input_tokens": 4202
+   }
+  },
+  {
+   "at": "2026-12-30T05:11:06.569Z",
+   "label": "caete",
+   "size": "4K",
+   "cost": 0.12603,
+   "usage": {
+    "total_tokens": 9562,
+    "total_input_tokens": 5123,
+    "input_tokens_by_modality": [
+     {
+      "modality": "image",
+      "tokens": 4480
+     },
+     {
+      "modality": "text",
+      "tokens": 643
+     }
+    ],
+    "total_cached_tokens": 0,
+    "total_output_tokens": 3780,
+    "output_tokens_by_modality": [
+     {
+      "modality": "image",
+      "tokens": 3780
+     }
+    ],
+    "total_tool_use_tokens": 0,
+    "total_thought_tokens": 659,
+    "initial_input_tokens": 5123
+   }
+  },
+  {
+   "at": "2026-12-30T05:11:09.195Z",
+   "label": "caelum",
+   "size": "4K",
+   "cost": 0.12657,
+   "usage": {
+    "total_tokens": 8749,
+    "total_input_tokens": 4017,
+    "input_tokens_by_modality": [
+     {
+      "modality": "text",
+      "tokens": 657
+     },
+     {
+      "modality": "image",
+      "tokens": 3360
+     }
+    ],
+    "total_cached_tokens": 0,
+    "total_output_tokens": 3780,
+    "output_tokens_by_modality": [
+     {
+      "modality": "image",
+      "tokens": 3780
+     }
+    ],
+    "total_tool_use_tokens": 0,
+    "total_thought_tokens": 952,
+    "initial_input_tokens": 4017
+   }
+  },
+  {
+   "at": "2026-12-30T05:11:11.911Z",
+   "label": "south-east",
+   "size": "4K",
+   "cost": 0.12874,
+   "usage": {
+    "total_tokens": 9302,
+    "total_input_tokens": 4346,
+    "input_tokens_by_modality": [
+     {
+      "modality": "image",
+      "tokens": 3360
+     },
+     {
+      "modality": "text",
+      "tokens": 986
+     }
+    ],
+    "total_cached_tokens": 0,
+    "total_output_tokens": 3780,
+    "output_tokens_by_modality": [
+     {
+      "modality": "image",
+      "tokens": 3780
+     }
+    ],
+    "total_tool_use_tokens": 0,
+    "total_thought_tokens": 1176,
+    "initial_input_tokens": 4346
+   }
+  },
+  {
+   "at": "2026-12-30T05:12:32.792Z",
+   "label": "caete",
+   "size": "4K",
+   "cost": 0.12594,
+   "usage": {
+    "total_tokens": 9611,
+    "total_input_tokens": 5198,
+    "input_tokens_by_modality": [
+     {
+      "modality": "text",
+      "tokens": 718
+     },
+     {
+      "modality": "image",
+      "tokens": 4480
+     }
+    ],
+    "total_cached_tokens": 0,
+    "total_output_tokens": 3780,
+    "output_tokens_by_modality": [
+     {
+      "modality": "image",
+      "tokens": 3780
+     }
+    ],
+    "total_tool_use_tokens": 0,
+    "total_thought_tokens": 633,
+    "initial_input_tokens": 5198
+   }
+  },
+  {
+   "at": "2026-12-30T05:12:36.877Z",
+   "label": "river-and-ruins",
+   "size": "4K",
+   "cost": 0.12737,
+   "usage": {
+    "total_tokens": 9867,
+    "total_input_tokens": 5280,
+    "input_tokens_by_modality": [
+     {
+      "modality": "image",
+      "tokens": 4480
+     },
+     {
+      "modality": "text",
+      "tokens": 800
+     }
+    ],
+    "total_cached_tokens": 0,
+    "total_output_tokens": 3780,
+    "output_tokens_by_modality": [
+     {
+      "modality": "image",
+      "tokens": 3780
+     }
+    ],
+    "total_tool_use_tokens": 0,
+    "total_thought_tokens": 807,
+    "initial_input_tokens": 5280
+   }
+  },
+  {
+   "at": "2026-12-30T05:12:38.016Z",
+   "label": "south-east",
+   "size": "4K",
+   "cost": 0.12846,
+   "usage": {
+    "total_tokens": 9265,
+    "total_input_tokens": 4346,
+    "input_tokens_by_modality": [
+     {
+      "modality": "text",
+      "tokens": 986
+     },
+     {
+      "modality": "image",
+      "tokens": 3360
+     }
+    ],
+    "total_cached_tokens": 0,
+    "total_output_tokens": 3780,
+    "output_tokens_by_modality": [
+     {
+      "modality": "image",
+      "tokens": 3780
+     }
+    ],
+    "total_tool_use_tokens": 0,
+    "total_thought_tokens": 1139,
+    "initial_input_tokens": 4346
+   }
+  },
+  {
+   "at": "2026-12-30T05:12:42.013Z",
+   "label": "caelum",
+   "size": "4K",
+   "cost": 0.12939,
+   "usage": {
+    "total_tokens": 10199,
+    "total_input_tokens": 5358,
+    "input_tokens_by_modality": [
+     {
+      "modality": "text",
+      "tokens": 878
+     },
+     {
+      "modality": "image",
+      "tokens": 4480
+     }
+    ],
+    "total_cached_tokens": 0,
+    "total_output_tokens": 3780,
+    "output_tokens_by_modality": [
+     {
+      "modality": "image",
+      "tokens": 3780
+     }
+    ],
+    "total_tool_use_tokens": 0,
+    "total_thought_tokens": 1061,
+    "initial_input_tokens": 5358
+   }
+  },
+  {
+   "at": "2026-12-30T05:14:53.540Z",
+   "label": "ruins",
+   "size": "4K",
+   "cost": 0.12736,
+   "usage": {
+    "total_tokens": 9786,
+    "total_input_tokens": 5181,
+    "input_tokens_by_modality": [
+     {
+      "modality": "image",
+      "tokens": 4480
+     },
+     {
+      "modality": "text",
+      "tokens": 701
+     }
+    ],
+    "total_cached_tokens": 0,
+    "total_output_tokens": 3780,
+    "output_tokens_by_modality": [
+     {
+      "modality": "image",
+      "tokens": 3780
+     }
+    ],
+    "total_tool_use_tokens": 0,
+    "total_thought_tokens": 825,
+    "initial_input_tokens": 5181
+   }
+  },
+  {
+   "at": "2026-12-30T05:14:58.333Z",
+   "label": "river",
+   "size": "4K",
+   "cost": 0.12561,
+   "usage": {
+    "total_tokens": 8605,
+    "total_input_tokens": 3997,
+    "input_tokens_by_modality": [
+     {
+      "modality": "image",
+      "tokens": 3360
+     },
+     {
+      "modality": "text",
+      "tokens": 637
+     }
+    ],
+    "total_cached_tokens": 0,
+    "total_output_tokens": 3780,
+    "output_tokens_by_modality": [
+     {
+      "modality": "image",
+      "tokens": 3780
+     }
+    ],
+    "total_tool_use_tokens": 0,
+    "total_thought_tokens": 828,
+    "initial_input_tokens": 3997
+   }
+  },
+  {
+   "at": "2026-12-30T05:15:05.488Z",
+   "label": "caete",
+   "size": "4K",
+   "cost": 0.13279,
+   "usage": {
+    "total_tokens": 10572,
+    "total_input_tokens": 5258,
+    "input_tokens_by_modality": [
+     {
+      "modality": "image",
+      "tokens": 4480
+     },
+     {
+      "modality": "text",
+      "tokens": 778
+     }
+    ],
+    "total_cached_tokens": 0,
+    "total_output_tokens": 3780,
+    "output_tokens_by_modality": [
+     {
+      "modality": "image",
+      "tokens": 3780
+     }
+    ],
+    "total_tool_use_tokens": 0,
+    "total_thought_tokens": 1534,
+    "initial_input_tokens": 5258
+   }
+  },
+  {
+   "at": "2026-12-30T05:16:41.225Z",
+   "label": "village-and-wall",
+   "size": "4K",
+   "cost": 0.1271,
+   "usage": {
+    "total_tokens": 8989,
+    "total_input_tokens": 4228,
+    "input_tokens_by_modality": [
+     {
+      "modality": "text",
+      "tokens": 868
+     },
+     {
+      "modality": "image",
+      "tokens": 3360
+     }
+    ],
+    "total_cached_tokens": 0,
+    "total_output_tokens": 3780,
+    "output_tokens_by_modality": [
+     {
+      "modality": "image",
+      "tokens": 3780
+     }
+    ],
+    "total_tool_use_tokens": 0,
+    "total_thought_tokens": 981,
+    "initial_input_tokens": 4228
+   }
+  },
+  {
+   "at": "2026-12-30T05:16:45.652Z",
+   "label": "snow-and-bay",
+   "size": "4K",
+   "cost": 0.12622,
+   "usage": {
+    "total_tokens": 8854,
+    "total_input_tokens": 4206,
+    "input_tokens_by_modality": [
+     {
+      "modality": "text",
+      "tokens": 846
+     },
+     {
+      "modality": "image",
+      "tokens": 3360
+     }
+    ],
+    "total_cached_tokens": 0,
+    "total_output_tokens": 3780,
+    "output_tokens_by_modality": [
+     {
+      "modality": "image",
+      "tokens": 3780
+     }
+    ],
+    "total_tool_use_tokens": 0,
+    "total_thought_tokens": 868,
+    "initial_input_tokens": 4206
+   }
+  },
+  {
+   "at": "2026-12-30T05:16:57.043Z",
+   "label": "caete",
+   "size": "4K",
+   "cost": 0.12645,
+   "usage": {
+    "total_tokens": 9747,
+    "total_input_tokens": 5283,
+    "input_tokens_by_modality": [
+     {
+      "modality": "text",
+      "tokens": 803
+     },
+     {
+      "modality": "image",
+      "tokens": 4480
+     }
+    ],
+    "total_cached_tokens": 0,
+    "total_output_tokens": 3780,
+    "output_tokens_by_modality": [
+     {
+      "modality": "image",
+      "tokens": 3780
+     }
+    ],
+    "total_tool_use_tokens": 0,
+    "total_thought_tokens": 684,
+    "initial_input_tokens": 5283
+   }
+  },
+  {
+   "at": "2026-12-30T05:19:01.564Z",
+   "label": "green-grounds",
+   "size": "4K",
+   "cost": 0.12626,
+   "usage": {
+    "total_tokens": 8651,
+    "total_input_tokens": 3946,
+    "input_tokens_by_modality": [
+     {
+      "modality": "text",
+      "tokens": 586
+     },
+     {
+      "modality": "image",
+      "tokens": 3360
+     }
+    ],
+    "total_cached_tokens": 0,
+    "total_output_tokens": 3780,
+    "output_tokens_by_modality": [
+     {
+      "modality": "image",
+      "tokens": 3780
+     }
+    ],
+    "total_tool_use_tokens": 0,
+    "total_thought_tokens": 925,
+    "initial_input_tokens": 3946
+   }
+  },
+  {
+   "at": "2026-12-30T05:19:04.371Z",
+   "label": "caete",
+   "size": "4K",
+   "cost": 0.12644,
+   "usage": {
+    "total_tokens": 9738,
+    "total_input_tokens": 5275,
+    "input_tokens_by_modality": [
+     {
+      "modality": "image",
+      "tokens": 4480
+     },
+     {
+      "modality": "text",
+      "tokens": 795
+     }
+    ],
+    "total_cached_tokens": 0,
+    "total_output_tokens": 3780,
+    "output_tokens_by_modality": [
+     {
+      "modality": "image",
+      "tokens": 3780
+     }
+    ],
+    "total_tool_use_tokens": 0,
+    "total_thought_tokens": 683,
+    "initial_input_tokens": 5275
+   }
+  },
+  {
+   "at": "2026-12-30T05:19:05.095Z",
+   "label": "pass",
+   "size": "4K",
+   "cost": 0.12355,
+   "usage": {
+    "total_tokens": 8149,
+    "total_input_tokens": 3769,
+    "input_tokens_by_modality": [
+     {
+      "modality": "text",
+      "tokens": 409
+     },
+     {
+      "modality": "image",
+      "tokens": 3360
+     }
+    ],
+    "total_cached_tokens": 0,
+    "total_output_tokens": 3780,
+    "output_tokens_by_modality": [
+     {
+      "modality": "image",
+      "tokens": 3780
+     }
+    ],
+    "total_tool_use_tokens": 0,
+    "total_thought_tokens": 600,
+    "initial_input_tokens": 3769
+   }
+  },
+  {
+   "at": "2026-12-30T05:24:51.566Z",
+   "label": "south-west-sea",
+   "size": "4K",
+   "cost": 0.12346,
+   "usage": {
+    "total_tokens": 8248,
+    "total_input_tokens": 3909,
+    "input_tokens_by_modality": [
+     {
+      "modality": "text",
+      "tokens": 549
+     },
+     {
+      "modality": "image",
+      "tokens": 3360
+     }
+    ],
+    "total_cached_tokens": 0,
+    "total_output_tokens": 3780,
+    "output_tokens_by_modality": [
+     {
+      "modality": "image",
+      "tokens": 3780
+     }
+    ],
+    "total_tool_use_tokens": 0,
+    "total_thought_tokens": 559,
+    "initial_input_tokens": 3909
+   }
+  },
+  {
+   "at": "2026-12-30T05:24:59.624Z",
+   "label": "ipora",
+   "size": "4K",
+   "cost": 0.12708,
+   "usage": {
+    "total_tokens": 9675,
+    "total_input_tokens": 5089,
+    "input_tokens_by_modality": [
+     {
+      "modality": "text",
+      "tokens": 609
+     },
+     {
+      "modality": "image",
+      "tokens": 4480
+     }
+    ],
+    "total_cached_tokens": 0,
+    "total_output_tokens": 3780,
+    "output_tokens_by_modality": [
+     {
+      "modality": "image",
+      "tokens": 3780
+     }
+    ],
+    "total_tool_use_tokens": 0,
+    "total_thought_tokens": 806,
+    "initial_input_tokens": 5089
+   }
+  },
+  {
+   "at": "2026-12-30T05:25:04.370Z",
+   "label": "barriers",
+   "size": "4K",
+   "cost": 0.12621,
+   "usage": {
+    "total_tokens": 8719,
+    "total_input_tokens": 4038,
+    "input_tokens_by_modality": [
+     {
+      "modality": "text",
+      "tokens": 678
+     },
+     {
+      "modality": "image",
+      "tokens": 3360
+     }
+    ],
+    "total_cached_tokens": 0,
+    "total_output_tokens": 3780,
+    "output_tokens_by_modality": [
+     {
+      "modality": "image",
+      "tokens": 3780
+     }
+    ],
+    "total_tool_use_tokens": 0,
+    "total_thought_tokens": 901,
+    "initial_input_tokens": 4038
+   }
+  },
+  {
+   "at": "2026-12-30T05:26:57.790Z",
+   "label": "barriers",
+   "size": "4K",
+   "cost": 0.12592,
+   "usage": {
+    "total_tokens": 8700,
+    "total_input_tokens": 4063,
+    "input_tokens_by_modality": [
+     {
+      "modality": "image",
+      "tokens": 3360
+     },
+     {
+      "modality": "text",
+      "tokens": 703
+     }
+    ],
+    "total_cached_tokens": 0,
+    "total_output_tokens": 3780,
+    "output_tokens_by_modality": [
+     {
+      "modality": "image",
+      "tokens": 3780
+     }
+    ],
+    "total_tool_use_tokens": 0,
+    "total_thought_tokens": 857,
+    "initial_input_tokens": 4063
+   }
+  },
+  {
+   "at": "2026-12-30T05:27:08.091Z",
+   "label": "kwaioua",
+   "size": "4K",
+   "cost": 0.12849,
+   "usage": {
+    "total_tokens": 9955,
+    "total_input_tokens": 5204,
+    "input_tokens_by_modality": [
+     {
+      "modality": "image",
+      "tokens": 4480
+     },
+     {
+      "modality": "text",
+      "tokens": 724
+     }
+    ],
+    "total_cached_tokens": 0,
+    "total_output_tokens": 3780,
+    "output_tokens_by_modality": [
+     {
+      "modality": "image",
+      "tokens": 3780
+     }
+    ],
+    "total_tool_use_tokens": 0,
+    "total_thought_tokens": 971,
+    "initial_input_tokens": 5204
+   }
+  },
+  {
+   "at": "2026-12-30T05:29:20.334Z",
+   "label": "barriers",
+   "size": "4K",
+   "cost": 0.13265,
+   "usage": {
+    "total_tokens": 9602,
+    "total_input_tokens": 4069,
+    "input_tokens_by_modality": [
+     {
+      "modality": "image",
+      "tokens": 3360
+     },
+     {
+      "modality": "text",
+      "tokens": 709
+     }
+    ],
+    "total_cached_tokens": 0,
+    "total_output_tokens": 3780,
+    "output_tokens_by_modality": [
+     {
+      "modality": "image",
+      "tokens": 3780
+     }
+    ],
+    "total_tool_use_tokens": 0,
+    "total_thought_tokens": 1753,
+    "initial_input_tokens": 4069
+   }
+  },
+  {
+   "at": "2026-12-30T05:30:31.652Z",
+   "label": "barriers",
+   "size": "4K",
+   "cost": 0.12519,
+   "usage": {
+    "total_tokens": 8585,
+    "total_input_tokens": 4041,
+    "input_tokens_by_modality": [
+     {
+      "modality": "text",
+      "tokens": 681
+     },
+     {
+      "modality": "image",
+      "tokens": 3360
+     }
+    ],
+    "total_cached_tokens": 0,
+    "total_output_tokens": 3780,
+    "output_tokens_by_modality": [
+     {
+      "modality": "image",
+      "tokens": 3780
+     }
+    ],
+    "total_tool_use_tokens": 0,
+    "total_thought_tokens": 764,
+    "initial_input_tokens": 4041
+   }
+  },
+  {
+   "at": "2026-12-30T05:33:05.147Z",
+   "label": "sierra-houses",
+   "size": "4K",
+   "cost": 0.1241,
+   "usage": {
+    "total_tokens": 8219,
+    "total_input_tokens": 3765,
+    "input_tokens_by_modality": [
+     {
+      "modality": "text",
+      "tokens": 405
+     },
+     {
+      "modality": "image",
+      "tokens": 3360
+     }
+    ],
+    "total_cached_tokens": 0,
+    "total_output_tokens": 3780,
+    "output_tokens_by_modality": [
+     {
+      "modality": "image",
+      "tokens": 3780
+     }
+    ],
+    "total_tool_use_tokens": 0,
+    "total_thought_tokens": 674,
+    "initial_input_tokens": 3765
+   }
+  },
+  {
+   "at": "2026-12-30T05:33:07.514Z",
+   "label": "gate-shore",
+   "size": "4K",
+   "cost": 0.12533,
+   "usage": {
+    "total_tokens": 8520,
+    "total_input_tokens": 3936,
+    "input_tokens_by_modality": [
+     {
+      "modality": "text",
+      "tokens": 576
+     },
+     {
+      "modality": "image",
+      "tokens": 3360
+     }
+    ],
+    "total_cached_tokens": 0,
+    "total_output_tokens": 3780,
+    "output_tokens_by_modality": [
+     {
+      "modality": "image",
+      "tokens": 3780
+     }
+    ],
+    "total_tool_use_tokens": 0,
+    "total_thought_tokens": 804,
+    "initial_input_tokens": 3936
+   }
+  },
+  {
+   "at": "2026-12-30T05:33:10.087Z",
+   "label": "fields",
+   "size": "4K",
+   "cost": 0.1242,
+   "usage": {
+    "total_tokens": 8306,
+    "total_input_tokens": 3857,
+    "input_tokens_by_modality": [
+     {
+      "modality": "image",
+      "tokens": 3360
+     },
+     {
+      "modality": "text",
+      "tokens": 497
+     }
+    ],
+    "total_cached_tokens": 0,
+    "total_output_tokens": 3780,
+    "output_tokens_by_modality": [
+     {
+      "modality": "image",
+      "tokens": 3780
+     }
+    ],
+    "total_tool_use_tokens": 0,
+    "total_thought_tokens": 669,
+    "initial_input_tokens": 3857
+   }
+  },
+  {
+   "at": "2026-12-30T05:33:14.683Z",
+   "label": "bridge-water",
+   "size": "4K",
+   "cost": 0.12366,
+   "usage": {
+    "total_tokens": 8179,
+    "total_input_tokens": 3789,
+    "input_tokens_by_modality": [
+     {
+      "modality": "text",
+      "tokens": 429
+     },
+     {
+      "modality": "image",
+      "tokens": 3360
+     }
+    ],
+    "total_cached_tokens": 0,
+    "total_output_tokens": 3780,
+    "output_tokens_by_modality": [
+     {
+      "modality": "image",
+      "tokens": 3780
+     }
+    ],
+    "total_tool_use_tokens": 0,
+    "total_thought_tokens": 610,
+    "initial_input_tokens": 3789
+   }
+  },
+  {
+   "at": "2026-12-30T05:45:49.348Z 429520 bjl64",
+   "label": "cove",
+   "size": "4K",
+   "cost": 0.12463,
+   "usage": {
+    "total_tokens": 8278,
+    "total_input_tokens": 3751,
+    "input_tokens_by_modality": [
+     {
+      "modality": "text",
+      "tokens": 391
+     },
+     {
+      "modality": "image",
+      "tokens": 3360
+     }
+    ],
+    "total_cached_tokens": 0,
+    "total_output_tokens": 3780,
+    "output_tokens_by_modality": [
+     {
+      "modality": "image",
+      "tokens": 3780
+     }
+    ],
+    "total_tool_use_tokens": 0,
+    "total_thought_tokens": 747,
+    "initial_input_tokens": 3751
+   }
+  },
+  {
+   "at": "2026-12-30T05:45:50.558Z 429521 tj7rj",
+   "label": "river-bank",
+   "size": "4K",
+   "cost": 0.12396,
+   "usage": {
+    "total_tokens": 8194,
+    "total_input_tokens": 3758,
+    "input_tokens_by_modality": [
+     {
+      "modality": "text",
+      "tokens": 398
+     },
+     {
+      "modality": "image",
+      "tokens": 3360
+     }
+    ],
+    "total_cached_tokens": 0,
+    "total_output_tokens": 3780,
+    "output_tokens_by_modality": [
+     {
+      "modality": "image",
+      "tokens": 3780
+     }
+    ],
+    "total_tool_use_tokens": 0,
+    "total_thought_tokens": 656,
+    "initial_input_tokens": 3758
+   }
+  },
+  {
+   "at": "2026-12-30T05:45:50.873Z 429519 vb5h4",
+   "label": "dry-ground",
+   "size": "4K",
+   "cost": 0.12529,
+   "usage": {
+    "total_tokens": 8533,
+    "total_input_tokens": 3959,
+    "input_tokens_by_modality": [
+     {
+      "modality": "image",
+      "tokens": 3360
+     },
+     {
+      "modality": "text",
+      "tokens": 599
+     }
+    ],
+    "total_cached_tokens": 0,
+    "total_output_tokens": 3780,
+    "output_tokens_by_modality": [
+     {
+      "modality": "image",
+      "tokens": 3780
+     }
+    ],
+    "total_tool_use_tokens": 0,
+    "total_thought_tokens": 794,
+    "initial_input_tokens": 3959
+   }
+  },
+  {
+   "at": "2026-12-30T05:47:54.558Z 430938 e8cn2",
+   "label": "red-edge",
+   "size": "4K",
+   "cost": 0.12391,
+   "usage": {
+    "total_tokens": 8184,
+    "total_input_tokens": 3753,
+    "input_tokens_by_modality": [
+     {
+      "modality": "text",
+      "tokens": 393
+     },
+     {
+      "modality": "image",
+      "tokens": 3360
+     }
+    ],
+    "total_cached_tokens": 0,
+    "total_output_tokens": 3780,
+    "output_tokens_by_modality": [
+     {
+      "modality": "image",
+      "tokens": 3780
+     }
+    ],
+    "total_tool_use_tokens": 0,
+    "total_thought_tokens": 651,
+    "initial_input_tokens": 3753
+   }
+  },
+  {
+   "at": "2026-12-30T05:48:39.772Z 431458 kdjty",
+   "label": "red-edge",
+   "size": "4K",
+   "cost": 0.12425,
+   "usage": {
+    "total_tokens": 8228,
+    "total_input_tokens": 3752,
+    "input_tokens_by_modality": [
+     {
+      "modality": "image",
+      "tokens": 3360
+     },
+     {
+      "modality": "text",
+      "tokens": 392
+     }
+    ],
+    "total_cached_tokens": 0,
+    "total_output_tokens": 3780,
+    "output_tokens_by_modality": [
+     {
+      "modality": "image",
+      "tokens": 3780
+     }
+    ],
+    "total_tool_use_tokens": 0,
+    "total_thought_tokens": 696,
+    "initial_input_tokens": 3752
+   }
+  },
+  {
+   "at": "2026-12-30T05:50:00.454Z 432500 6l5r4",
+   "label": "red-edge",
+   "size": "4K",
+   "cost": 0.12326,
+   "usage": {
+    "total_tokens": 8091,
+    "total_input_tokens": 3745,
+    "input_tokens_by_modality": [
+     {
+      "modality": "image",
+      "tokens": 3360
+     },
+     {
+      "modality": "text",
+      "tokens": 385
+     }
+    ],
+    "total_cached_tokens": 0,
+    "total_output_tokens": 3780,
+    "output_tokens_by_modality": [
+     {
+      "modality": "image",
+      "tokens": 3780
+     }
+    ],
+    "total_tool_use_tokens": 0,
+    "total_thought_tokens": 566,
+    "initial_input_tokens": 3745
+   }
+  },
+  {
+   "at": "2026-12-30T06:01:39.899Z 439756 vhi32",
+   "label": "whole map",
+   "size": "4K",
+   "cost": 0.18486,
+   "usage": {
+    "total_tokens": 17012,
+    "total_input_tokens": 4630,
+    "input_tokens_by_modality": [
+     {
+      "modality": "image",
+      "tokens": 3360
+     },
+     {
+      "modality": "text",
+      "tokens": 1270
+     }
+    ],
+    "total_cached_tokens": 2185,
+    "cached_tokens_by_modality": [
+     {
+      "modality": "text",
+      "tokens": 599
+     },
+     {
+      "modality": "image",
+      "tokens": 1586
+     }
+    ],
+    "total_output_tokens": 3780,
+    "output_tokens_by_modality": [
+     {
+      "modality": "image",
+      "tokens": 3780
+     }
+    ],
+    "total_tool_use_tokens": 0,
+    "total_thought_tokens": 8602,
+    "initial_input_tokens": 4630
+   }
+  },
+  {
+   "at": "2026-12-30T06:01:39.899Z 439756 vhi32",
+   "label": "whole map",
+   "size": "4K",
+   "cost": 0.1616,
+   "usage": null,
+   "note": "first whole map: its entry was lost when two programs wrote at once"
+  },
+  {
+   "at": "2026-12-30T06:03:55.764Z 441335 f0trt",
+   "label": "whole map",
+   "size": "4K",
+   "cost": 0.20067,
+   "usage": {
+    "total_tokens": 19621,
+    "total_input_tokens": 3654,
+    "input_tokens_by_modality": [
+     {
+      "modality": "text",
+      "tokens": 1414
+     },
+     {
+      "modality": "image",
+      "tokens": 2240
+     }
+    ],
+    "total_cached_tokens": 0,
+    "total_output_tokens": 5062,
+    "output_tokens_by_modality": [
+     {
+      "modality": "image",
+      "tokens": 3780
+     }
+    ],
+    "total_tool_use_tokens": 0,
+    "total_thought_tokens": 10905,
+    "initial_input_tokens": 3654
+   }
+  },
+  {
+   "at": "2026-12-30T07:01:18.403Z 474241 dyoiy",
+   "label": "whole map",
+   "size": "4K",
+   "cost": 0.18156,
+   "usage": {
+    "total_tokens": 14696,
+    "total_input_tokens": 2285,
+    "input_tokens_by_modality": [
+     {
+      "modality": "text",
+      "tokens": 1165
+     },
+     {
+      "modality": "image",
+      "tokens": 1120
+     }
+    ],
+    "total_cached_tokens": 0,
+    "total_output_tokens": 3780,
+    "output_tokens_by_modality": [
+     {
+      "modality": "image",
+      "tokens": 3780
+     }
+    ],
+    "total_tool_use_tokens": 0,
+    "total_thought_tokens": 8631,
+    "initial_input_tokens": 2285
+   }
+  },
+  {
+   "at": "2026-12-30T07:03:30.556Z 475593 gehrs",
+   "label": "region 0-0-a",
+   "size": "4K",
+   "cost": 0.16798,
+   "usage": {
+    "total_tokens": 12349,
+    "total_input_tokens": 1562,
+    "input_tokens_by_modality": [
+     {
+      "modality": "image",
+      "tokens": 1120
+     },
+     {
+      "modality": "text",
+      "tokens": 442
+     }
+    ],
+    "total_cached_tokens": 0,
+    "total_output_tokens": 3822,
+    "output_tokens_by_modality": [
+     {
+      "modality": "image",
+      "tokens": 3780
+     }
+    ],
+    "total_tool_use_tokens": 0,
+    "total_thought_tokens": 6965,
+    "initial_input_tokens": 1562
+   }
+  },
+  {
+   "at": "2026-12-30T07:03:30.560Z 475594 7y7jg",
+   "label": "region 0-3-a",
+   "size": "4K",
+   "cost": 0.16639,
+   "usage": {
+    "total_tokens": 12071,
+    "total_input_tokens": 1532,
+    "input_tokens_by_modality": [
+     {
+      "modality": "image",
+      "tokens": 1120
+     },
+     {
+      "modality": "text",
+      "tokens": 412
+     }
+    ],
+    "total_cached_tokens": 0,
+    "total_output_tokens": 3780,
+    "output_tokens_by_modality": [
+     {
+      "modality": "image",
+      "tokens": 3780
+     }
+    ],
+    "total_tool_use_tokens": 0,
+    "total_thought_tokens": 6759,
+    "initial_input_tokens": 1532
+   }
+  },
+  {
+   "at": "2026-12-30T07:04:56.954Z 476510 qphim",
+   "label": "region city-a",
+   "size": "4K",
+   "cost": 0.16167,
+   "usage": {
+    "total_tokens": 11443,
+    "total_input_tokens": 1533,
+    "input_tokens_by_modality": [
+     {
+      "modality": "image",
+      "tokens": 1120
+     },
+     {
+      "modality": "text",
+      "tokens": 413
+     }
+    ],
+    "total_cached_tokens": 0,
+    "total_output_tokens": 3780,
+    "output_tokens_by_modality": [
+     {
+      "modality": "image",
+      "tokens": 3780
+     }
+    ],
+    "total_tool_use_tokens": 0,
+    "total_thought_tokens": 6130,
+    "initial_input_tokens": 1533
+   }
+  },
+  {
+   "at": "2026-12-30T07:06:49.022Z 477784 4b8af",
+   "label": "region 0-0-a",
+   "size": "4K",
+   "cost": 0.2144,
+   "usage": {
+    "total_tokens": 19676,
+    "total_input_tokens": 1500,
+    "input_tokens_by_modality": [
+     {
+      "modality": "text",
+      "tokens": 380
+     },
+     {
+      "modality": "image",
+      "tokens": 1120
+     }
+    ],
+    "total_cached_tokens": 0,
+    "total_output_tokens": 5010,
+    "output_tokens_by_modality": [
+     {
+      "modality": "image",
+      "tokens": 3780
+     }
+    ],
+    "total_tool_use_tokens": 0,
+    "total_thought_tokens": 13166,
+    "initial_input_tokens": 1500
+   }
+  },
+  {
+   "at": "2026-12-30T07:06:50.530Z 477888 wcv1c",
+   "label": "region 2-0-a",
+   "size": "4K",
+   "cost": 0.16803,
+   "usage": {
+    "total_tokens": 12220,
+    "total_input_tokens": 1445,
+    "input_tokens_by_modality": [
+     {
+      "modality": "text",
+      "tokens": 325
+     },
+     {
+      "modality": "image",
+      "tokens": 1120
+     }
+    ],
+    "total_cached_tokens": 0,
+    "total_output_tokens": 3780,
+    "output_tokens_by_modality": [
+     {
+      "modality": "image",
+      "tokens": 3780
+     }
+    ],
+    "total_tool_use_tokens": 0,
+    "total_thought_tokens": 6995,
+    "initial_input_tokens": 1445
+   }
+  },
+  {
+   "at": "2026-12-30T07:06:50.532Z 477890 gd32j",
+   "label": "region 1-1-a",
+   "size": "4K",
+   "cost": 0.13693,
+   "usage": {
+    "total_tokens": 8171,
+    "total_input_tokens": 1567,
+    "input_tokens_by_modality": [
+     {
+      "modality": "text",
+      "tokens": 447
+     },
+     {
+      "modality": "image",
+      "tokens": 1120
+     }
+    ],
+    "total_cached_tokens": 0,
+    "total_output_tokens": 3780,
+    "output_tokens_by_modality": [
+     {
+      "modality": "image",
+      "tokens": 3780
+     }
+    ],
+    "total_tool_use_tokens": 0,
+    "total_thought_tokens": 2824,
+    "initial_input_tokens": 1567
+   }
+  },
+  {
+   "at": "2026-12-30T07:06:50.535Z 477889 vaksw",
+   "label": "region 0-2-a",
+   "size": "4K",
+   "cost": 0.14985,
+   "usage": {
+    "total_tokens": 9893,
+    "total_input_tokens": 1514,
+    "input_tokens_by_modality": [
+     {
+      "modality": "image",
+      "tokens": 1120
+     },
+     {
+      "modality": "text",
+      "tokens": 394
+     }
+    ],
+    "total_cached_tokens": 0,
+    "total_output_tokens": 3822,
+    "output_tokens_by_modality": [
+     {
+      "modality": "image",
+      "tokens": 3780
+     }
+    ],
+    "total_tool_use_tokens": 0,
+    "total_thought_tokens": 4557,
+    "initial_input_tokens": 1514
+   }
+  },
+  {
+   "at": "2026-12-30T07:06:50.537Z 477891 pc9m0",
+   "label": "region 2-2-a",
+   "size": "4K",
+   "cost": 0.14394,
+   "usage": {
+    "total_tokens": 9037,
+    "total_input_tokens": 1481,
+    "input_tokens_by_modality": [
+     {
+      "modality": "image",
+      "tokens": 1120
+     },
+     {
+      "modality": "text",
+      "tokens": 361
+     }
+    ],
+    "total_cached_tokens": 0,
+    "total_output_tokens": 3780,
+    "output_tokens_by_modality": [
+     {
+      "modality": "image",
+      "tokens": 3780
+     }
+    ],
+    "total_tool_use_tokens": 0,
+    "total_thought_tokens": 3776,
+    "initial_input_tokens": 1481
+   }
+  },
+  {
+   "at": "2026-12-30T07:06:50.535Z 477892 ewgws",
+   "label": "region 1-3-a",
+   "size": "4K",
+   "cost": 0.14219,
+   "usage": {
+    "total_tokens": 8803,
+    "total_input_tokens": 1480,
+    "input_tokens_by_modality": [
+     {
+      "modality": "image",
+      "tokens": 1120
+     },
+     {
+      "modality": "text",
+      "tokens": 360
+     }
+    ],
+    "total_cached_tokens": 0,
+    "total_output_tokens": 3780,
+    "output_tokens_by_modality": [
+     {
+      "modality": "image",
+      "tokens": 3780
+     }
+    ],
+    "total_tool_use_tokens": 0,
+    "total_thought_tokens": 3543,
+    "initial_input_tokens": 1480
+   }
+  },
+  {
+   "at": "2026-12-30T07:08:45.980Z 479267 cm7by",
+   "label": "region 1-0-a",
+   "size": "4K",
+   "cost": 0.14079,
+   "usage": {
+    "total_tokens": 8536,
+    "total_input_tokens": 1380,
+    "input_tokens_by_modality": [
+     {
+      "modality": "text",
+      "tokens": 260
+     },
+     {
+      "modality": "image",
+      "tokens": 1120
+     }
+    ],
+    "total_cached_tokens": 0,
+    "total_output_tokens": 3780,
+    "output_tokens_by_modality": [
+     {
+      "modality": "image",
+      "tokens": 3780
+     }
+    ],
+    "total_tool_use_tokens": 0,
+    "total_thought_tokens": 3376,
+    "initial_input_tokens": 1380
+   }
+  },
+  {
+   "at": "2026-12-30T07:08:45.981Z 479272 4xaqh",
+   "label": "region 2-3-a",
+   "size": "4K",
+   "cost": 0.14228,
+   "usage": {
+    "total_tokens": 8797,
+    "total_input_tokens": 1458,
+    "input_tokens_by_modality": [
+     {
+      "modality": "image",
+      "tokens": 1120
+     },
+     {
+      "modality": "text",
+      "tokens": 338
+     }
+    ],
+    "total_cached_tokens": 0,
+    "total_output_tokens": 3780,
+    "output_tokens_by_modality": [
+     {
+      "modality": "image",
+      "tokens": 3780
+     }
+    ],
+    "total_tool_use_tokens": 0,
+    "total_thought_tokens": 3559,
+    "initial_input_tokens": 1458
+   }
+  },
+  {
+   "at": "2026-12-30T07:08:45.989Z 479271 y351m",
+   "label": "region 1-2-a",
+   "size": "4K",
+   "cost": 0.14205,
+   "usage": {
+    "total_tokens": 8849,
+    "total_input_tokens": 1562,
+    "input_tokens_by_modality": [
+     {
+      "modality": "image",
+      "tokens": 1120
+     },
+     {
+      "modality": "text",
+      "tokens": 442
+     }
+    ],
+    "total_cached_tokens": 0,
+    "total_output_tokens": 3780,
+    "output_tokens_by_modality": [
+     {
+      "modality": "image",
+      "tokens": 3780
+     }
+    ],
+    "total_tool_use_tokens": 0,
+    "total_thought_tokens": 3507,
+    "initial_input_tokens": 1562
+   }
+  },
+  {
+   "at": "2026-12-30T07:08:45.982Z 479270 txe8f",
+   "label": "region 2-1-a",
+   "size": "4K",
+   "cost": 0.13572,
+   "usage": {
+    "total_tokens": 7906,
+    "total_input_tokens": 1438,
+    "input_tokens_by_modality": [
+     {
+      "modality": "image",
+      "tokens": 1120
+     },
+     {
+      "modality": "text",
+      "tokens": 318
+     }
+    ],
+    "total_cached_tokens": 0,
+    "total_output_tokens": 3780,
+    "output_tokens_by_modality": [
+     {
+      "modality": "image",
+      "tokens": 3780
+     }
+    ],
+    "total_tool_use_tokens": 0,
+    "total_thought_tokens": 2688,
+    "initial_input_tokens": 1438
+   }
+  },
+  {
+   "at": "2026-12-30T07:08:45.996Z 479268 nzwf0",
+   "label": "region 0-1-a",
+   "size": "4K",
+   "cost": 0.13335,
+   "usage": {
+    "total_tokens": 7613,
+    "total_input_tokens": 1466,
+    "input_tokens_by_modality": [
+     {
+      "modality": "image",
+      "tokens": 1120
+     },
+     {
+      "modality": "text",
+      "tokens": 346
+     }
+    ],
+    "total_cached_tokens": 0,
+    "total_output_tokens": 3780,
+    "output_tokens_by_modality": [
+     {
+      "modality": "image",
+      "tokens": 3780
+     }
+    ],
+    "total_tool_use_tokens": 0,
+    "total_thought_tokens": 2367,
+    "initial_input_tokens": 1466
+   }
+  },
+  {
+   "at": "2026-12-30T07:10:36.262Z 480593 53mop",
+   "label": "region serpent-a",
+   "size": "2K",
+   "cost": 0.15889,
+   "usage": {
+    "total_tokens": 17345,
+    "total_input_tokens": 1499,
+    "input_tokens_by_modality": [
+     {
+      "modality": "text",
+      "tokens": 379
+     },
+     {
+      "modality": "image",
+      "tokens": 1120
+     }
+    ],
+    "total_cached_tokens": 0,
+    "total_output_tokens": 1680,
+    "output_tokens_by_modality": [
+     {
+      "modality": "image",
+      "tokens": 1680
+     }
+    ],
+    "total_tool_use_tokens": 0,
+    "total_thought_tokens": 14166,
+    "initial_input_tokens": 1499
+   }
+  },
+  {
+   "at": "2026-12-30T07:10:36.265Z 480594 raifz",
+   "label": "region valley-a",
+   "size": "2K",
+   "cost": 0.10471,
+   "usage": {
+    "total_tokens": 10033,
+    "total_input_tokens": 1390,
+    "input_tokens_by_modality": [
+     {
+      "modality": "text",
+      "tokens": 270
+     },
+     {
+      "modality": "image",
+      "tokens": 1120
+     }
+    ],
+    "total_cached_tokens": 0,
+    "total_output_tokens": 1680,
+    "output_tokens_by_modality": [
+     {
+      "modality": "image",
+      "tokens": 1680
+     }
+    ],
+    "total_tool_use_tokens": 0,
+    "total_thought_tokens": 6963,
+    "initial_input_tokens": 1390
+   }
+  },
+  {
+   "at": "2026-12-30T07:10:36.279Z 480591 lyg5u",
+   "label": "region bay-a",
+   "size": "2K",
+   "cost": 0.0993,
+   "usage": {
+    "total_tokens": 9347,
+    "total_input_tokens": 1433,
+    "input_tokens_by_modality": [
+     {
+      "modality": "text",
+      "tokens": 313
+     },
+     {
+      "modality": "image",
+      "tokens": 1120
+     }
+    ],
+    "total_cached_tokens": 0,
+    "total_output_tokens": 1680,
+    "output_tokens_by_modality": [
+     {
+      "modality": "image",
+      "tokens": 1680
+     }
+    ],
+    "total_tool_use_tokens": 0,
+    "total_thought_tokens": 6234,
+    "initial_input_tokens": 1433
+   }
+  },
+  {
+   "at": "2026-12-30T07:10:36.285Z 480592 lkk25",
+   "label": "region shore-a",
+   "size": "2K",
+   "cost": 0.16932,
+   "usage": {
+    "total_tokens": 18874,
+    "total_input_tokens": 1456,
+    "input_tokens_by_modality": [
+     {
+      "modality": "image",
+      "tokens": 1120
+     },
+     {
+      "modality": "text",
+      "tokens": 336
+     }
+    ],
+    "total_cached_tokens": 0,
+    "total_output_tokens": 1853,
+    "output_tokens_by_modality": [
+     {
+      "modality": "image",
+      "tokens": 1680
+     }
+    ],
+    "total_tool_use_tokens": 0,
+    "total_thought_tokens": 15565,
+    "initial_input_tokens": 1456
+   }
+  },
+  {
+   "at": "2026-12-30T07:12:25.608Z 481892 7vfy3",
+   "label": "region grass-a",
+   "size": "2K",
+   "cost": 0.08951,
+   "usage": {
+    "total_tokens": 8024,
+    "total_input_tokens": 1411,
+    "input_tokens_by_modality": [
+     {
+      "modality": "text",
+      "tokens": 291
+     },
+     {
+      "modality": "image",
+      "tokens": 1120
+     }
+    ],
+    "total_cached_tokens": 0,
+    "total_output_tokens": 1680,
+    "output_tokens_by_modality": [
+     {
+      "modality": "image",
+      "tokens": 1680
+     }
+    ],
+    "total_tool_use_tokens": 0,
+    "total_thought_tokens": 4933,
+    "initial_input_tokens": 1411
+   }
+  },
+  {
+   "at": "2026-12-30T07:12:25.611Z 481893 jym4w",
+   "label": "region range-a",
+   "size": "2K",
+   "cost": 0.08418,
+   "usage": {
+    "total_tokens": 7319,
+    "total_input_tokens": 1418,
+    "input_tokens_by_modality": [
+     {
+      "modality": "text",
+      "tokens": 298
+     },
+     {
+      "modality": "image",
+      "tokens": 1120
+     }
+    ],
+    "total_cached_tokens": 0,
+    "total_output_tokens": 1680,
+    "output_tokens_by_modality": [
+     {
+      "modality": "image",
+      "tokens": 1680
+     }
+    ],
+    "total_tool_use_tokens": 0,
+    "total_thought_tokens": 4221,
+    "initial_input_tokens": 1418
+   }
+  },
+  {
+   "at": "2026-12-30T07:12:25.613Z 481894 qg1ni",
+   "label": "region red-a",
+   "size": "2K",
+   "cost": 0.0879,
+   "usage": {
+    "total_tokens": 7829,
+    "total_input_tokens": 1436,
+    "input_tokens_by_modality": [
+     {
+      "modality": "image",
+      "tokens": 1120
+     },
+     {
+      "modality": "text",
+      "tokens": 316
+     }
+    ],
+    "total_cached_tokens": 0,
+    "total_output_tokens": 1680,
+    "output_tokens_by_modality": [
+     {
+      "modality": "image",
+      "tokens": 1680
+     }
+    ],
+    "total_tool_use_tokens": 0,
+    "total_thought_tokens": 4713,
+    "initial_input_tokens": 1436
+   }
+  },
+  {
+   "at": "2026-12-30T07:13:24.301Z 482587 t72bx",
+   "label": "region corner-a",
+   "size": "2K",
+   "cost": 0.12449,
+   "usage": {
+    "total_tokens": 12705,
+    "total_input_tokens": 1433,
+    "input_tokens_by_modality": [
+     {
+      "modality": "text",
+      "tokens": 313
+     },
+     {
+      "modality": "image",
+      "tokens": 1120
+     }
+    ],
+    "total_cached_tokens": 0,
+    "total_output_tokens": 1680,
+    "output_tokens_by_modality": [
+     {
+      "modality": "image",
+      "tokens": 1680
+     }
+    ],
+    "total_tool_use_tokens": 0,
+    "total_thought_tokens": 9592,
+    "initial_input_tokens": 1433
+   }
+  }
+ ]
+}

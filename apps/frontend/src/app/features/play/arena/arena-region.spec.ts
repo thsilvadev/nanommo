@@ -19,7 +19,8 @@ describe('arenaRegionOf', () => {
   });
 
   it('Kwaiouá Forest fights in the daylight forest and Caetê in the moonlit one (sceneries swapped)', () => {
-    expect(arenaRegionOf('map_kwaioua_forest_7')).toBe('caete');
+    for (const n of [0, 1, 2, 3, 4]) expect(arenaRegionOf(`map_ipora_beach_${n}`)).toBe('ipora_beach');
+    expect(arenaRegionOf('map_kwaioua_forest_6')).toBe('caete');
     expect(arenaRegionOf('map_caete_2')).toBe('kwaioua_forest');
     expect(arenaRegionOf('map_kwaioua_taba')).toBe('green_grounds');
   });

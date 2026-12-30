@@ -1,6 +1,6 @@
 import { Injectable, signal } from '@angular/core';
 
-export type LessonId = 'hungry' | 'potions' | 'aggressive' | 'poison' | 'cecilia';
+export type LessonId = 'hungry' | 'potions' | 'aggressive' | 'poison' | 'cecilia' | 'inspect';
 
 /** From this level on, a player who has not taken Cecilia's quest is sent to her: the quest's own `minLevel`. */
 export const CECILIA_LEVEL = 3;
@@ -16,18 +16,20 @@ export function nextLesson(state: {
   caughtWhileGathering: boolean;
   poisoned: boolean;
   ceciliaWaits?: boolean;
+  fought?: boolean;
 }, seen: ReadonlySet<LessonId>): LessonId | null {
   const due: [LessonId, boolean][] = [
     ['poison', state.poisoned],
     ['aggressive', state.caughtWhileGathering],
     ['hungry', state.hungry],
     ['cecilia', !!state.ceciliaWaits],
+    ['inspect', !!state.fought],
     ['potions', state.hpPotions < POTIONS_LOW],
   ];
   return due.find(([id, now]) => now && !seen.has(id))?.[0] ?? null;
 }
 
-const LESSONS: LessonId[] = ['hungry', 'potions', 'aggressive', 'poison', 'cecilia'];
+const LESSONS: LessonId[] = ['hungry', 'potions', 'aggressive', 'poison', 'cecilia', 'inspect'];
 
 /** Where a hunt stands: under way, back in town hungry and not yet explained, or ended by hunger. */
 export type Hunt = 'hunting' | 'checking' | 'starved';

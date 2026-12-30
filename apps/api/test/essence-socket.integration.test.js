@@ -20,7 +20,7 @@ const BEE = 'essence_mutantbee', WOLF = 'essence_direwolf';
 const db = new DataSource({ type: 'postgres', url, entities: Object.values(entities).filter((entity) => typeof entity === 'function') });
 const data = { getItemById: (id) => byId[id] ?? null, getMapById: (id) => ({ id, type: 'grind' }) };
 const shared = new SharedBattleService(db, {}, data, {}, {}, {});
-const party = new PartyService(db, {}, data, shared);
+const party = new PartyService(db, {}, data, shared, {}, {});
 party.get = async () => null; // the group window's view, not under test
 (async () => {
   await db.initialize();

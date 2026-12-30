@@ -219,7 +219,7 @@
       "id": "deadly_poison",
       "name": "Deadly Poison",
       "category": "super_tonics",
-      "requiredLevel": 1,
+      "requiredLevel": 7,
       "ingredients": [
         {
           "itemId": "mat_herbs",
@@ -231,8 +231,7 @@
         }
       ],
       "outputItemId": "deadly_poison",
-      "outputQuantity": 10,
-      "xpReward": 8,
+      "xpReward": 90,
       "order": 11
     }
   ]

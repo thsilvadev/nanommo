@@ -27,6 +27,7 @@ async function check({ map, clockMap, solo = false, shared = false, joins }) {
     return [];
   };
   const service = Object.create(PartyService.prototype);
+  service.social = { blockedPairs: async () => new Set() };
   Object.assign(service, {
     db: { query, transaction: async (op) => op({ query }) },
     data: { getMapById: (id) => ({ type: id === 'map_town' ? 'town' : 'grind' }) },

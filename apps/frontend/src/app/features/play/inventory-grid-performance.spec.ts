@@ -7,6 +7,7 @@ import { VendorStore } from '../../core/vendor.store';
 import { CatalogService } from '../../core/catalog.service';
 import { InventoryGrid } from './components';
 import { LocaleService } from '../../core/locale.service';
+import { ChatDraftStore } from './chat/chat-draft.store';
 import { ChatNoticeService } from '../../core/chat-notice.service';
 
 /**
@@ -85,7 +86,7 @@ describe('Inventory Grid item actions', () => {
     expect(tracked).toHaveBeenCalledTimes(1);
   });
 
-  it('opens a menu on click, closes it outside, and defaults Ctrl+click to half rounded down', () => {
+  it('opens a menu on click, closes it outside, and defaults Shift+click to half rounded down', () => {
     const fixture = setup();
     const item: HTMLElement = fixture.nativeElement.querySelector('.inv-slot .item');
     item.click();
@@ -94,10 +95,27 @@ describe('Inventory Grid item actions', () => {
     document.body.click();
     fixture.detectChanges();
     expect(document.querySelector('.item-action-menu')).toBeNull();
-    item.dispatchEvent(new MouseEvent('click', { bubbles: true, ctrlKey: true }));
+    item.dispatchEvent(new MouseEvent('click', { bubbles: true, shiftKey: true }));
     fixture.detectChanges();
     const input: HTMLInputElement = document.querySelector('#split-quantity')!;
     expect(input.value).toBe('4');
+  });
+
+  it('Ctrl+click and the menu put an item in the chat line, without sending or opening anything', () => {
+    const quest = { id: 'quest-row', itemId: 'quest_item', slotIndex: 1, quantity: 1 };
+    const fixture = setup([stack, quest]), draft = TestBed.inject(ChatDraftStore);
+    draft.clear(); draft.onScreen.set(true); fixture.detectChanges();
+    const items: HTMLElement[] = Array.from(fixture.nativeElement.querySelectorAll('.inv-slot .item'));
+    items[0].dispatchEvent(new MouseEvent('click', { bubbles: true, ctrlKey: true }));
+    fixture.detectChanges();
+    expect(draft.wire()).toEqual({ message: '[[0]]', items: [stack.id] });
+    expect(document.querySelector('.item-action-menu, #split-quantity')).toBeNull();
+    items[1].click(); fixture.detectChanges();
+    const show = Array.from(document.querySelectorAll<HTMLButtonElement>('.item-action-menu button')).find((row) => row.textContent === 'Show in chat')!;
+    show.click(); fixture.detectChanges();
+    expect(draft.wire().items).toEqual([stack.id, 'quest-row']);
+    expect(document.querySelector('.item-action-menu')).toBeNull();
+    draft.clear(); draft.onScreen.set(false);
   });
 
   it('shows a System error instead of opening a split modal if the inventory is full', () => {

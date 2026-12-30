@@ -6,6 +6,7 @@ import type { Subscription } from 'rxjs';
 import { isNpcInSeason, TOWN_WANDERER_NPC_IDS, mulberry32Seed, type TownRosterEntry } from '@nanommo/shared';
 import { GameAudioService } from '../../../shared/game-audio.service';
 import { CatalogService } from '../../../core/catalog.service';
+import { chatPlainText } from '../../../core/chat-items';
 import { CharacterStore } from '../../../core/game.store';
 import { LocaleService } from '../../../core/locale.service';
 import { PartyStore } from '../../../core/party.store';
@@ -57,6 +58,8 @@ export class TownSceneComponent implements OnInit, OnDestroy {
   readonly selection = input<TownPick | null>(null);
   readonly npcMarks = input<NpcMarks>({});
   @Output() readonly npcSelected = new EventEmitter<string>();
+  /** A click that sends the character walking. */
+  @Output() readonly groundClicked = new EventEmitter<void>();
   @Output() readonly characterSelected = new EventEmitter<{ entry: TownRosterEntry; screen: [number, number] }>();
   @ViewChild('host', { static: true }) private hostRef!: ElementRef<HTMLDivElement>;
 
@@ -108,6 +111,12 @@ export class TownSceneComponent implements OnInit, OnDestroy {
       if (runtime) this.zone.runOutsideAngular(() => runtime.setActive(active));
     });
     effect(() => {
+      const asked = this.town.npcToApproach(), selection = this.selection();
+      // Chosen on another page: the scene is still loading.
+      if (!asked || !this.runtime()) return;
+      untracked(() => { this.town.npcToApproach.set(null); if (selection?.kind === 'npc' && selection.id === asked) this.walkToNpc(asked); });
+    }, { allowSignalWrites: true });
+    effect(() => {
       const inset = this.bottomInset();
       this.runtime()?.setBottomInset?.(inset);
     });
@@ -154,7 +163,7 @@ export class TownSceneComponent implements OnInit, OnDestroy {
       host.addEventListener('wheel', wheel, { passive: false });
       this.listeners.push(() => host.removeEventListener('pointermove', move), () => host.removeEventListener('wheel', wheel));
       this.breakSubscription = this.town.vaseBreaks.subscribe((b) => this.onVaseBroken(b.vaseId, b.byCharacterId, b.prize));
-      this.speechSubscription = this.town.speech.subscribe((s) => this.runtime()?.say(s.characterId, s.message));
+      this.speechSubscription = this.town.speech.subscribe((s) => this.runtime()?.say(s.characterId, chatPlainText(s.message, s.items, (id, data) => this.catalog.itemName(id, data))));
     });
   }
 
@@ -252,6 +261,7 @@ export class TownSceneComponent implements OnInit, OnDestroy {
       // In Caelum a click on the wall top walks up there (`level`: the deck), through the stair.
       const point = runtime?.walkPoint(x, y);
       if (!point) return;
+      this.groundClicked.emit();
       runtime!.markDestination(point.x, point.z, point.y);
       void this.town.moveTo(point.level ? { x: point.x, z: point.z, level: point.level } : { x: point.x, z: point.z }).catch(() => undefined);
       return;
@@ -273,20 +283,26 @@ export class TownSceneComponent implements OnInit, OnDestroy {
     }
     if (hit.kind === 'npc') {
       this.npcSelected.emit(hit.id);
-      if ((TOWN_WANDERER_NPC_IDS as readonly string[]).includes(hit.id)) {
-        // He walks: head for where he is now (he has no spot the server could walk you to).
-        const at = runtime!.worldPositionOf('npc', hit.id);
-        const point = at ? approachPoint(runtime!.selfPosition(), at, TOWN_WANDERER_APPROACH_DISTANCE) : null;
-        // He strolls on Caelum's wall too: follow him up there.
-        const level = runtime!.levelOf('npc', hit.id);
-        if (point) void this.town.moveTo(level ? { ...point, level } : point).catch(() => undefined);
-        return;
-      }
-      void this.town.moveTo({ npcId: hit.id }).catch(() => undefined);
+      this.walkToNpc(hit.id);
       return;
     }
     const entry = this.town.entries().find((e) => e.characterId === hit.id);
     if (entry) this.characterSelected.emit({ entry, screen: [x, y] });
+  }
+
+  /** Clicked here or chosen in the selector of the side panel. */
+  private walkToNpc(npcId: string): void {
+    const runtime = this.runtime();
+    if ((TOWN_WANDERER_NPC_IDS as readonly string[]).includes(npcId)) {
+      // He walks: head for where he is now (he has no spot the server could walk you to).
+      const at = runtime?.worldPositionOf('npc', npcId);
+      const point = at ? approachPoint(runtime!.selfPosition(), at, TOWN_WANDERER_APPROACH_DISTANCE) : null;
+      // He strolls on Caelum's wall too: follow him up there.
+      const level = runtime?.levelOf('npc', npcId);
+      if (point) void this.town.moveTo(level ? { ...point, level } : point).catch(() => undefined);
+      return;
+    }
+    void this.town.moveTo({ npcId }).catch(() => undefined);
   }
 
   // ---- lifecycle ------------------------------------------------------------

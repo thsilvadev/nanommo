@@ -66,9 +66,17 @@ import { EssenceDialogComponent } from './essence-dialog.component';
 import { EssenceSplitComponent } from './essence-split.component';
 import { TownTeleportComponent } from './town-teleport.component';
 import { QuestTrackerComponent } from './quest-tracker.component';
+import { MapPlayersStore } from '../../core/map-players.store';
+import { MapSpot, WorldPlayersComponent } from './world-map/world-players.component';
+import { WorldTilesComponent } from './world-map/world-tiles.component';
+import { TILE, clampZoom, maxZoom, zoomBand } from './world-map/world-zoom';
+import { NpcDialogueComponent } from './npc-dialogue/npc-dialogue.component';
+import { PlayersButtonComponent } from './players/players-button.component';
+import { PlayersPanelComponent } from './players/players-panel.component';
 import { QuestGuideStore } from '../../core/quest-guide.store';
 import { WindowButtonComponent } from './windows/window-button.component';
 import { ChatNoticeService } from '../../core/chat-notice.service';
+import { ChatDraftStore } from './chat/chat-draft.store';
 import { CdkDrag, CdkDropList, CdkDropListGroup, CdkDragDrop, CdkDragStart, CdkDragPreview, CdkDragPlaceholder } from '@angular/cdk/drag-drop';
 
 /** Dragging something that goes to the bag shows the bag (closed, it cannot take the drop). Pages with their own grid keep it shut. */
@@ -81,7 +89,7 @@ function itemActionMessage(error: any, fallback: string): string {
     : error?.error?.message ?? error?.message ?? fallback;
 }
 
-@Component({ selector: 'app-character-summary', standalone: true, imports: [EssenceGlowDirective, EmblemIconComponent, ItemTooltipComponent, CommonModule, ActionStateComponent, CombatTimersComponent, CdkDrag, CdkDropList, CdkDragPreview, CdkDragPlaceholder, TooltipPositionDirective, BattleHitFeedbackDirective, CharacterViewerComponent], templateUrl: './character-summary.html', styleUrl: './character-summary.css' })
+@Component({ selector: 'app-character-summary', standalone: true, imports: [EssenceGlowDirective, EmblemIconComponent, ItemTooltipComponent, CommonModule, ActionStateComponent, CombatTimersComponent, CdkDrag, CdkDropList, CdkDragPreview, CdkDragPlaceholder, TooltipPositionDirective, BattleHitFeedbackDirective, CharacterViewerComponent], templateUrl: './character-summary.html', styleUrls: ['./character-summary.css', './auto-feed-tip.css'] })
 export class CharacterSummary implements OnDestroy {
   private readonly windows = inject(GameWindowsStore);
   private readonly notices = inject(ChatNoticeService); readonly locale = inject(LocaleService);
@@ -183,6 +191,9 @@ export class CharacterSummary implements OnDestroy {
   freezeStatus() { return this.activeStatusEffects('character').find(status => status.id === 'freeze') ?? null; }
 
   queuedEquipmentName(slot:string) { const target=this.actions.slot(slot)?.target;if(!target?.itemId)return '';const row=this.inventory.items().find(row=>row.id===target.inventoryItemId);return this.catalog.itemName(target.itemId,row?.instanceData); }
+  private readonly draft = inject(ChatDraftStore);
+  /** Ctrl+click on something worn puts it in the chat line. */
+  onWornClick(event: MouseEvent, worn: { id: string; itemId: string; instanceData?: unknown }) { if (event.ctrlKey || event.metaKey) { event.preventDefault(); this.draft.addItem(worn); } }
   itemName(slot: string) { const e = this.equipped(slot); return e ? this.catalog.itemName(e.itemId, e.instanceData) : '' }
   itemDefinition(slot: string) { const e = this.equipped(slot); return e ? this.catalog.item(e.itemId) : null }
   itemTierClass(slot: string) { const tier = Number((this.itemDefinition(slot) as any)?.tier ?? 0); return tier >= 2 && tier <= 5 ? 'tier-' + tier : '' }
@@ -212,7 +223,7 @@ function recommendedLevelColor(recommended: number, level: number | undefined): 
   return level >= recommended ? '#86c97a' : recommended - level <= 5 ? '#f0c85a' : '#ff7a68';
 }
 
-@Component({ selector: 'app-map-board', standalone: true, imports: [FirstTripHintComponent, QuestTrackerComponent, HungerHelpComponent, CommonModule, TownSceneComponent, TownViewToggleComponent, ArenaToggleComponent, ArenaSceneComponent, WindowButtonComponent], templateUrl: './map-board.html', styleUrl: './map-board.css', 
+@Component({ selector: 'app-map-board', standalone: true, imports: [FirstTripHintComponent, QuestTrackerComponent, HungerHelpComponent, CommonModule, TownSceneComponent, TownViewToggleComponent, ArenaToggleComponent, ArenaSceneComponent, WindowButtonComponent, WorldPlayersComponent, WorldTilesComponent, NpcDialogueComponent, PlayersButtonComponent, PlayersPanelComponent], templateUrl: './map-board.html', styleUrl: './map-board.css', 
   // Here because map-board.css is at its size budget.
   styles: [`
 /* Clouds past the art's edges, which fade into them; again on top, over the ends of the mist. Farther out, the plain colour. */
@@ -238,6 +249,7 @@ function recommendedLevelColor(recommended: number, level: number | undefined): 
 }
 `] })
 export class MapBoard implements OnChanges, OnDestroy, AfterViewInit {
+  protected readonly players = inject(MapPlayersStore);
   protected readonly windows = inject(GameWindowsStore);
   /** Pixels at the bottom of the canvas covered by the chat. The canvas is drawn there, but nothing important is framed there. */
   readonly bottomInset = input(0);
@@ -364,6 +376,10 @@ export class MapBoard implements OnChanges, OnDestroy, AfterViewInit {
   onTownNpcSelected(npcId: string) {
     this.vendor.selectNpc(npcId);
   }
+  /** The character walks away: the conversation ends and the selector goes back to "Choose NPC". */
+  onTownGroundClicked() {
+    if (this.vendor.selectedNpcId()) this.vendor.selectNpc('');
+  }
   /** Clicking another player selects it (shown under the NPC selector, which goes back to "Choose NPC"). */
   onTownCharacterSelected(selection: { entry: TownRosterEntry; screen: [number, number] }) {
     if (selection.entry.characterId === this.character.character()?.id) return;
@@ -393,7 +409,7 @@ export class MapBoard implements OnChanges, OnDestroy, AfterViewInit {
   private drag: {id:number; startX:number; startY:number; cameraX:number; cameraY:number; moved:boolean}|null = null; private suppressClickUntil = 0; private lastCenteredMapId: string|null = null;
   @ViewChild('viewport') viewportElement?: ElementRef<HTMLElement>;
   @ViewChild('world') worldElement?: ElementRef<HTMLElement>;
-  private readonly worldWidth=2295; private readonly worldHeight=1989; private viewportWidth=0; private viewportHeight=0; private viewportResizeObserver:ResizeObserver|null=null; private readonly zoomMin=.5; private readonly zoomMax=1;
+  private readonly worldWidth=2295; private readonly worldHeight=1989; private viewportWidth=0; private viewportHeight=0; private viewportResizeObserver:ResizeObserver|null=null;
   constructor() {
     effect(onCleanup => {
       if (!this.preload.ready() || !this.tripCandidate() || this.viewMode() !== 'town'
@@ -617,14 +633,16 @@ export class MapBoard implements OnChanges, OnDestroy, AfterViewInit {
   }
   activityKind():'traveling'|'gathering'|null{const c=this.character.character();if(!c)return null;if(c.travelIntent)return 'traveling';return c.status==='grinding'&&this.currentMap()?.type==='grind'?'gathering':null;}
   activityGaugeVisible(){return this.activityKind()!==null;}
-  activityLabel(){return this.activityKind()==='traveling'?'Traveling…':'Gathering…';}
+  /** A fight stops the walk and the gathering (`activityProgress`), and the bar says so. */
+  activityPaused(){const c=this.character.character();if(!c)return false;if(this.activeBattleAt(this.activityNow()))return true;const route=this.party?.party?.()?.routeActivity;return !!c.travelIntent&&(c.travelIntent.waitingForBattle===true||(!!c.travelIntent.partyId&&route?.kind==='route'&&route.paused===true));}
+  activityLabel(){return this.locale.t(this.activityKind()==='traveling'?'Traveling…':'Gathering…')+(this.activityPaused()?' · '+this.locale.t('Paused during battle'):'');}
   activityProgress(){
     const c:any=this.character.character();const now=this.activityNow();if(!c)return 0;
     const activeBattle=this.activeBattleAt(now);let progress=0;let duration=300;
     const route=this.party?.party?.()?.routeActivity;
     if(c.travelIntent&&route?.kind==='route'&&c.travelIntent.partyId){const total=Number(c.travelIntent.lastDurationSeconds)*1000;const remaining=route.paused?Number(route.remainingMs):Math.max(0,Number(route.segmentDueAt)-now);return Number.isFinite(total)&&total>0?Math.round(Math.max(0,Math.min(1,1-remaining/total))*1000)/10:0;}
     if(c.travelIntent){const intent=c.travelIntent;progress=Math.max(0,Math.min(1,Number(intent.segmentProgress??0)));duration=Number(intent.lastDurationSeconds??30);const last=Date.parse(String(intent.lastAccruedAt??now));if(!activeBattle&&!intent.waitingForBattle&&intent.speedPaused!==true&&Number.isFinite(duration)&&duration>0&&Number.isFinite(last))progress=Math.min(1,progress+Math.max(0,now-last)/1000/duration);}
-    else{const map=this.currentMap();const cycle=c.gatheringCycle??{};const population=Math.max(1,this.playersInMap());duration=Math.max(30,12*Number(map?.mapLength??25)+30*(population-1)-(Math.max(1,Number(c.gatheringLevel??1))-1))+Math.max(0,Number(cycle.varianceSeconds??0));progress=Math.max(0,Math.min(1,Number(cycle.progress??0)));const last=Date.parse(String(cycle.lastUpdatedAt??now));if(Number.isFinite(last)&&duration>0)progress=Math.min(1,progress+this.nonBattleElapsedSeconds(last,now)/duration);}
+    else{const map=this.currentMap();const cycle=c.gatheringCycle??{};const population=this.playersInMap();duration=Math.max(30,12*Number(map?.mapLength??25)+30*(population-1)-(Math.max(1,Number(c.gatheringLevel??1))-1))+Math.max(0,Number(cycle.varianceSeconds??0));progress=Math.max(0,Math.min(1,Number(cycle.progress??0)));const last=Date.parse(String(cycle.lastUpdatedAt??now));if(Number.isFinite(last)&&duration>0)progress=Math.min(1,progress+this.nonBattleElapsedSeconds(last,now)/duration);}
     return Math.round(progress*1000)/10;
   }
   currentMap(){return this.maps.find(m=>m.id===this.character.character()?.currentMapId)??this.maps.find(m=>m.id===TOWN_MAP_ID)??null}
@@ -670,7 +688,7 @@ export class MapBoard implements OnChanges, OnDestroy, AfterViewInit {
 
   /** The 88px marker's artwork sits slightly below the CSS box anchor; compensate only in motion. */
   locationPinRenderY():number{
-    return this.locationPinPosition().y-(this.isLocationPinTraveling()?7:0);
+    return this.locationPinPosition().y-(this.isLocationPinTraveling()?7/Math.max(1,this.zoom()):0);
   }
 
   /** Pin follows the current authoritative route leg, not a client-created route/timer. */
@@ -720,13 +738,16 @@ export class MapBoard implements OnChanges, OnDestroy, AfterViewInit {
     if(fy>cy)return{x:center.x,y:top};
     return{x:center.x,y:top+153};
   }
-  playersInMap(){const id=this.character.character()?.currentMapId;return id&&this.battle.mapPresence()?.mapId===id?this.battle.mapPresence()?.playersOnMap??0:0}
+  /** Counting me: never zero, even before the server says. */
+  playersInMap(){const id=this.character.character()?.currentMapId,presence=this.battle.mapPresence();return Math.max(1,id&&presence?.mapId===id?presence.playersOnMap??1:1)}
   /**
    * Fog of war. The template asks this for each of the 195 cells on every change
    * detection; the answer only changes with the maps or the discovered set, so it is
    * computed once per (maps, discovered) pair instead of scanning every map per cell.
    */
   isRevealed(x:number,y:number){if(!this.discovered.size)return x===0&&y===0;const grid=this.revealedGrid();const key=x+','+y;return grid.cells.has(key)?grid.revealed.has(key):this.revealedSlow(x,y)}
+  /** For the sharp squares of the art; null: a GM sees everything. */
+  revealedSquares(){return this.gmTeleport.enabled()?null:this.revealedGrid().revealed}
   private revealedCache:{maps:any[];discovered:Set<string>;cells:Set<string>;revealed:Set<string>}|null=null;
   private revealedGrid(){const c=this.revealedCache;if(c&&c.maps===this.maps&&c.discovered===this.discovered)return c;const cells=new Set<string>(),revealed=new Set<string>();for(const cell of this.cells){const key=cell.x+','+cell.y;cells.add(key);if(this.revealedSlow(cell.x,cell.y))revealed.add(key)}return this.revealedCache={maps:this.maps,discovered:this.discovered,cells,revealed}}
   private revealedSlow(x:number,y:number){for(const id of this.discovered){const m=this.maps.find(v=>v.id===id);if(!m)continue;const dx=Math.abs(Number(m.coordinates.x)-x),dy=Math.abs(Number(m.coordinates.y)-y);if(dx+dy<=1)return true;}return false}
@@ -736,13 +757,57 @@ export class MapBoard implements OnChanges, OnDestroy, AfterViewInit {
     return {x:clamp(x,this.worldWidth-this.viewportWidth/zoom,MAP_ROOM.x/zoom),y:clamp(y,this.worldHeight-this.viewportHeight/zoom,MAP_ROOM.y/zoom)};
   }
   private centerOnCurrentMap(){const m=this.currentMap();if(!m||this.viewportWidth<=0||this.viewportHeight<=0||this.lastCenteredMapId===m.id)return;this.lastCenteredMapId=m.id;const z=this.zoom();const p=this.clampCamera(this.gridColumn(m)*153+76.5-this.viewportWidth/(2*z),this.gridRow(m)*153+76.5-this.viewportHeight/(2*z),z);this.cameraX.set(p.x);this.cameraY.set(p.y)}
-  onPointerDown(e:PointerEvent){if(this.viewMode()!=='map')return;if(e.button!==0&&e.pointerType==='mouse')return;this.hideTileTooltip();this.drag={id:e.pointerId,startX:e.clientX,startY:e.clientY,cameraX:this.cameraX(),cameraY:this.cameraY(),moved:false}}
-  onPointerMove(e:PointerEvent){if(this.viewMode()!=='map')return;const d=this.drag;if(!d||d.id!==e.pointerId)return;const dx=e.clientX-d.startX,dy=e.clientY-d.startY;if(Math.abs(dx)+Math.abs(dy)>5)d.moved=true;if(!d.moved)return;const viewport=e.currentTarget as HTMLElement;if(!viewport.hasPointerCapture(e.pointerId))viewport.setPointerCapture(e.pointerId);const z=this.zoom();const p=this.clampCamera(d.cameraX-dx/z,d.cameraY-dy/z,z);this.cameraX.set(p.x);this.cameraY.set(p.y)}
-  onPointerUp(e:PointerEvent){if(this.viewMode()!=='map')return;const d=this.drag;if(!d||d.id!==e.pointerId)return;if(d.moved)this.suppressClickUntil=Date.now()+250;this.drag=null}
-  onPointerCancel(e:PointerEvent){if(this.viewMode()!=='map')return;if(this.drag?.id===e.pointerId)this.drag=null}
+  onPointerDown(e:PointerEvent){if(this.viewMode()!=='map')return;if(e.button!==0&&e.pointerType==='mouse')return;this.hideTileTooltip();this.stopApproach();if(e.pointerType==='touch'){this.fingers.set(e.pointerId,{x:e.clientX,y:e.clientY});if(this.fingers.size===2){this.drag=null;return}}this.drag={id:e.pointerId,startX:e.clientX,startY:e.clientY,cameraX:this.cameraX(),cameraY:this.cameraY(),moved:false}}
+  onPointerMove(e:PointerEvent){if(this.viewMode()!=='map')return;if(this.fingers.size===2&&this.fingers.has(e.pointerId)){this.pinch(e);return}const d=this.drag;if(!d||d.id!==e.pointerId)return;const dx=e.clientX-d.startX,dy=e.clientY-d.startY;if(Math.abs(dx)+Math.abs(dy)>5)d.moved=true;if(!d.moved)return;const viewport=e.currentTarget as HTMLElement;if(!viewport.hasPointerCapture(e.pointerId))viewport.setPointerCapture(e.pointerId);const z=this.zoom();const p=this.clampCamera(d.cameraX-dx/z,d.cameraY-dy/z,z);this.cameraX.set(p.x);this.cameraY.set(p.y)}
+  onPointerUp(e:PointerEvent){if(this.fingers.size===2)this.suppressClickUntil=Date.now()+250;this.fingers.delete(e.pointerId);if(this.viewMode()!=='map')return;const d=this.drag;if(!d||d.id!==e.pointerId)return;if(d.moved)this.suppressClickUntil=Date.now()+250;this.drag=null}
+  /** Capturing a touch takes it from the tile under the finger, whose own loss bubbles up here: the drag goes on. */
+  onPointerCancel(e:PointerEvent){if(e.type==='lostpointercapture'&&e.target!==e.currentTarget)return;this.fingers.delete(e.pointerId);if(this.viewMode()!=='map')return;if(this.drag?.id===e.pointerId)this.drag=null}
   onViewportClick(e:MouseEvent){if(this.viewMode()!=='map')return;if(Date.now()<this.suppressClickUntil){e.preventDefault();e.stopPropagation();return}const target=e.target as HTMLElement;const button=target.closest?.('.map-tile') as HTMLButtonElement|null;if(!button||button.disabled)return;const tile=this.maps.find(m=>m.id===button.getAttribute('data-map-id'));if(tile)this.onTileClick(e,tile)}
   onTileClick(e:MouseEvent,tile:any){if(Date.now()<this.suppressClickUntil){e.preventDefault();e.stopPropagation();return}if(tile.isClickable===false||(!this.gmTeleport.enabled()&&!this.isRevealed(tile.coordinates.x,tile.coordinates.y)))return;this.selected.set(tile.id);this.enter(tile.id)}
-  onWheel(e:WheelEvent){if(this.viewMode()!=='map')return;e.preventDefault();const viewport=e.currentTarget as HTMLElement;const rect=viewport.getBoundingClientRect();const localX=e.clientX-rect.left,localY=e.clientY-rect.top;const oldZoom=this.zoom();const nextZoom=Math.max(this.zoomMin,Math.min(this.zoomMax,Number((oldZoom*(e.deltaY>0?.9:1.1)).toFixed(4))));if(nextZoom===oldZoom)return;const worldX=this.cameraX()+localX/oldZoom,worldY=this.cameraY()+localY/oldZoom;const p=this.clampCamera(worldX-localX/nextZoom,worldY-localY/nextZoom,nextZoom);this.zoom.set(nextZoom);this.cameraX.set(p.x);this.cameraY.set(p.y)}
+  onWheel(e:WheelEvent){
+    if(this.viewMode()!=='map')return;
+    e.preventDefault();
+    const rect=(e.currentTarget as HTMLElement).getBoundingClientRect();
+    this.zoomAt(this.zoom()*(e.deltaY>0?.9:1.1),e.clientX-rect.left,e.clientY-rect.top);
+  }
+  /** What is under the point stays under it. */
+  private zoomAt(wanted:number,localX:number,localY:number){
+    this.stopApproach();
+    const oldZoom=this.zoom(),nextZoom=clampZoom(Number(wanted.toFixed(4)),this.viewportWidth,this.viewportHeight);
+    if(nextZoom===oldZoom)return;
+    const p=this.clampCamera(this.cameraX()+localX/oldZoom-localX/nextZoom,this.cameraY()+localY/oldZoom-localY/nextZoom,nextZoom);
+    this.zoom.set(nextZoom);this.cameraX.set(p.x);this.cameraY.set(p.y);
+  }
+  /** Two fingers: there is no wheel to go back with on a touch screen. */
+  private readonly fingers=new Map<number,{x:number;y:number}>();
+  private pinch(e:PointerEvent){
+    const before=[...this.fingers.values()];
+    this.fingers.set(e.pointerId,{x:e.clientX,y:e.clientY});
+    const [a,b]=this.fingers.values(),rect=(e.currentTarget as HTMLElement).getBoundingClientRect(),was=Math.hypot(before[0].x-before[1].x,before[0].y-before[1].y);
+    if(was>0)this.zoomAt(this.zoom()*Math.hypot(a.x-b.x,a.y-b.y)/was,(a.x+b.x)/2-rect.left,(a.y+b.y)/2-rect.top);
+  }
+  private approachFrame=0;
+  private stopApproach(){cancelAnimationFrame(this.approachFrame);this.approachFrame=0}
+  /** Goes up to a map until it almost fills the canvas. */
+  zoomToTile(mapId:string){
+    const tile=this.maps.find(m=>m.id===mapId);
+    // The end of a drag over a pin is not a click on it.
+    if(!tile||Date.now()<this.suppressClickUntil)return;
+    this.stopApproach();
+    const from=this.zoom(),to=maxZoom(this.viewportWidth,this.viewportHeight),w=this.viewportWidth,h=this.viewportHeight;
+    const start={x:this.cameraX()+w/(2*from),y:this.cameraY()+h/(2*from)},end={x:(this.gridColumn(tile)+.5)*TILE,y:(this.gridRow(tile)+.5)*TILE};
+    const show=(done:number)=>{const zoom=from*(to/from)**done,p=this.clampCamera(start.x+(end.x-start.x)*done-w/(2*zoom),start.y+(end.y-start.y)*done-h/(2*zoom),zoom);this.zoom.set(done===1?to:zoom);this.cameraX.set(p.x);this.cameraY.set(p.y)};
+    if(matchMedia('(prefers-reduced-motion: reduce)').matches){show(1);return}
+    const began=performance.now(),step=()=>{const t=Math.min(1,(performance.now()-began)/300);show(t*(2-t));this.approachFrame=t<1?requestAnimationFrame(step):0};
+    this.approachFrame=requestAnimationFrame(step);
+  }
+  readonly mapSize=signal({width:0,height:0});
+  readonly mapCamera=computed(()=>({x:this.cameraX(),y:this.cameraY(),zoom:this.zoom(),...this.mapSize()}));
+  readonly showWorldPlayers=computed(()=>this.viewMode()==='map'&&this.mapSize().width>0&&zoomBand(this.zoom(),this.mapSize().width,this.mapSize().height)!=='far');
+  private spotsOf:any[]|null=null; private spots:ReadonlyMap<string,MapSpot>=new Map();
+  mapSpots(){if(this.spotsOf!==this.maps){this.spotsOf=this.maps;this.spots=new Map(this.maps.map(m=>[m.id,{col:this.gridColumn(m),row:this.gridRow(m),name:m.name}]))}return this.spots}
+  private marked:string[]=[];
+  markedMaps(){const next=[this.character.character()?.currentMapId??'',this.displayDestinationMapId()??''];if(next.join()!==this.marked.join())this.marked=next;return this.marked}
   showTileTooltip(tile:any,e:PointerEvent|FocusEvent){this.hoveredMap.set(tile);if(e instanceof PointerEvent)this.tooltipPointer={x:e.clientX,y:e.clientY};else{const r=(e.target as HTMLElement).getBoundingClientRect();this.tooltipPointer={x:r.left+r.width/2,y:r.top+r.height/2}}this.renderTileTooltip()}
   moveTileTooltip(e:PointerEvent){this.tooltipPointer={x:e.clientX,y:e.clientY};this.positionTileTooltip()}
   hideTileTooltip(){this.hoveredMap.set(null);this.tooltipEl?.remove();this.tooltipEl=null}
@@ -934,10 +999,10 @@ export class MapBoard implements OnChanges, OnDestroy, AfterViewInit {
     // Everything that frames the 2D map works on what is left above the chat.
     const width=element.clientWidth,height=element.clientHeight-this.bottomInset();
     if(width<=0||height<=0||(width===this.viewportWidth&&height===this.viewportHeight))return;
-    const previousWidth=this.viewportWidth,previousHeight=this.viewportHeight,z=this.zoom();
-    this.viewportWidth=width;this.viewportHeight=height;
+    const previousWidth=this.viewportWidth,previousHeight=this.viewportHeight,old=this.zoom(),z=clampZoom(old,width,height);
+    this.viewportWidth=width;this.viewportHeight=height;this.mapSize.set({width,height});this.zoom.set(z);
     if(previousWidth>0&&previousHeight>0){
-      const centerX=this.cameraX()+previousWidth/(2*z),centerY=this.cameraY()+previousHeight/(2*z);
+      const centerX=this.cameraX()+previousWidth/(2*old),centerY=this.cameraY()+previousHeight/(2*old);
       const p=this.clampCamera(centerX-width/(2*z),centerY-height/(2*z),z);
       this.cameraX.set(p.x);this.cameraY.set(p.y);
     }else{
@@ -957,7 +1022,7 @@ export class MapBoard implements OnChanges, OnDestroy, AfterViewInit {
   }
   /** Fog cells draw pre-rendered cloud images instead of re-blurring CSS gradients every frame (see fog-sprites.ts). */
   private applyBakedFog(){const world=this.worldElement?.nativeElement;if(!world||!installFogStyles())return;world.classList.add('fog-baked')}
-  ngOnDestroy(){this.viewportResizeObserver?.disconnect();this.stopTransitionPoll();this.hideTileTooltip();if(this.fleeNoticeTimeout!==null)clearTimeout(this.fleeNoticeTimeout)}
+  ngOnDestroy(){this.stopApproach();this.viewportResizeObserver?.disconnect();this.stopTransitionPoll();this.hideTileTooltip();if(this.fleeNoticeTimeout!==null)clearTimeout(this.fleeNoticeTimeout)}
 }
 
 @Component({ selector: 'app-inventory-grid', standalone: true, imports: [EssenceGlowDirective, EssenceDialogComponent, ItemTooltipComponent, CommonModule, ActionStateComponent, CdkDropList, CdkDrag, CdkDragPreview, CdkDragPlaceholder, CdkConnectedOverlay, CdkOverlayOrigin, CdkTrapFocus, TooltipPositionDirective, ScreenDialogDirective], templateUrl: './inventory-grid.html', styleUrl: './inventory-grid.css', styles: [':host(.market-inventory-grid) .panel{height:auto;min-height:0;padding:0;background:transparent}:host(.market-inventory-grid) .panel-title{font-size:15px;letter-spacing:1px;margin-bottom:5px}:host(.market-inventory-grid) .inventory-sort-button{width:25px;height:23px}:host(.market-inventory-grid) .inv-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));grid-template-rows:none;grid-auto-flow:row;grid-auto-rows:min-content;align-content:start;gap:3px;height:123px;max-height:123px;min-height:123px;box-sizing:border-box;overflow-y:auto;overflow-x:hidden;flex:0 0 240px}:host(.market-inventory-grid) .inv-slot{width:100%;height:auto;min-height:0;aspect-ratio:1/1;align-self:start;box-sizing:border-box}:host(.market-inventory-grid) .item b{font-size:12px;right:2px;bottom:1px}'] })
@@ -983,6 +1048,7 @@ export class InventoryGrid implements OnDestroy {
     this.sortErrorTimer = setTimeout(() => { this.sortError.set(null); this.sortErrorTimer = null; }, 6000);
   }
   private readonly notices = inject(ChatNoticeService);
+  readonly draft = inject(ChatDraftStore);
   readonly menuItemId = signal<string | null>(null);
   private readonly splitItemId = signal<string | null>(null);
   readonly splitItem = computed(() => this.inventory.items().find(item => item.id === this.splitItemId()) ?? null);
@@ -1024,14 +1090,15 @@ export class InventoryGrid implements OnDestroy {
     return this.itemDefinition(item)?.questOnly !== true && this.vendor.settledTown();
   }
   canOpenMenu(item: any) {
-    return !this.itemUnavailable(item) && (this.canUse(item) || this.isEssence(item) || this.canSplit(item) || this.canEquip(item) || this.townItemActions(item));
+    return !this.itemUnavailable(item) && (this.draft.onScreen() || this.canUse(item) || this.isEssence(item) || this.canSplit(item) || this.canEquip(item) || this.townItemActions(item));
   }
   itemUnavailable(item: any) {
     return this.actions.isItemBusy(item.itemId, item.id) || this.vendor.isStaged(item.id);
   }
   onItemClick(event: MouseEvent, item: any) {
+    if (event.ctrlKey || event.metaKey) { event.preventDefault(); event.stopPropagation(); this.showInChat(item); return; }
     if (this.itemUnavailable(item)) return;
-    if (event.ctrlKey) {
+    if (event.shiftKey) {
       event.preventDefault();
       event.stopPropagation();
       this.openSplitModal(item);
@@ -1039,6 +1106,7 @@ export class InventoryGrid implements OnDestroy {
       this.toggleItemMenu(item);
     }
   }
+  showInChat(item: any) { this.menuItemId.set(null); this.draft.addItem(item); }
   toggleItemMenu(item: any) {
     if (this.canOpenMenu(item)) this.menuItemId.update(id => id === item.id ? null : item.id);
   }
@@ -1133,10 +1201,10 @@ export class InventoryGrid implements OnDestroy {
     this.setGroundTarget(this.groundAtPoint(event.clientX, event.clientY));
   }
 
-  /** The "ground" is the whole map/arena/town viewport on the grind screen (never another drop list or its round buttons). */
+  /** The "ground" is the whole map/arena/town viewport on the grind screen (never another drop list, its round buttons or an NPC talking). */
   private groundAtPoint(x: number, y: number): HTMLElement | null {
     const element = document.elementFromPoint(x, y);
-    if (!element || element.closest('.cdk-drop-list, .map-buttons')) return null;
+    if (!element || element.closest('.cdk-drop-list, .map-buttons, app-npc-dialogue')) return null;
     return element.closest<HTMLElement>('.grind-map');
   }
   private setGroundTarget(target: HTMLElement | null) {
@@ -1281,7 +1349,7 @@ export class InventoryGrid implements OnDestroy {
 .refinement-details .refinement-result { margin:10px 0 0; color:#e8c77f; font:13px Georgia,serif; }
 @media(max-width:650px) { .refinement-workbench { grid-template-columns:1fr; } .refinement-inventory-grid { grid-template-columns:repeat(5,minmax(0,1fr)); } .refinement-modal { max-height:92vh; padding:12px; } }
 `, ".mailbox-attachment{display:flex;gap:6px;align-items:center;flex-wrap:wrap;color:#d9c39e;font-size:11px}.mailbox-attachment img{width:24px;height:24px;object-fit:contain}.mailbox-tabs{display:flex;gap:5px;margin:10px 0}.mailbox-tabs button,.mailbox-actions button,.mailbox-compose button{background:#28221b;color:#d9c39e;border:1px solid #715532;padding:6px 8px;cursor:pointer}.mailbox-tabs button.active{background:#594225;border-color:#c49a53}.mailbox-compose{display:grid;gap:8px}.mailbox-compose label{display:grid;gap:3px;color:#bfa982;font-size:12px}.mailbox-compose input,.mailbox-compose textarea{width:100%;box-sizing:border-box;background:#100e0c;color:#e5d6b8;border:1px solid #57442d;padding:7px}.mailbox-list{display:grid;gap:7px;max-height:480px;overflow:auto}.mailbox-message{border:1px solid #57442d;background:#17130f;padding:7px}.mailbox-message.unread{border-color:#c49a53}.mailbox-open{display:grid;gap:4px;width:100%;text-align:left;color:#d9c39e;background:transparent;border:0;cursor:pointer}.mailbox-open small{color:#9b8a70}.mailbox-open span{white-space:pre-wrap;overflow-wrap:anywhere}.mailbox-actions{display:flex;gap:5px;margin-top:6px}.mail-attachment-drop{display:flex;align-items:center;justify-content:center;gap:9px;min-height:72px;padding:10px;margin:4px 0 10px;border:1px dashed #8c704a;background:linear-gradient(145deg,#211a13,#100e0c);color:#bca57e;text-align:center;transition:border-color .15s,background .15s}.mail-attachment-drop p{margin:0;font-size:11px;line-height:1.45}.mail-attachment-drop img{width:36px;height:36px;object-fit:contain}.mail-attachment-drop div{display:grid;gap:4px;text-align:left;min-width:0}.mail-attachment-drop small{color:#a9987c;font-size:11px}.mail-attachment-drop button{margin-left:auto;background:transparent;border:1px solid #715532;color:#d9c39e;padding:4px 7px;cursor:pointer}.mail-attachment-drop.cdk-drop-list-receiving{border-color:#d8b66c;background:#302315;box-shadow:0 0 0 2px #c49a5344}.mail-attachment-drop.has-item{border-style:solid;border-color:#78603c}", ".mail-attachment-row{display:flex;flex-direction:column;align-items:center;gap:6px;margin:8px 0}.mail-attachment-drop{position:relative;display:grid;place-items:center;box-sizing:border-box;width:48px;height:48px;min-height:48px;padding:2px;margin:0;border:1px dashed #8c704a;background:linear-gradient(145deg,#211a13,#100e0c);transition:border-color .15s,background .15s,box-shadow .15s;overflow:visible}.mail-attachment-drop.has-item{border-style:solid;border-color:#78603c}.mail-attachment-drop.drop-hover{border-color:#e2c17b;background:#332719;box-shadow:0 0 0 2px #c49a5344,inset 0 0 20px #c49a531f}.mail-attachment-drop .mailbox-item-icon{width:100%;height:100%}.mail-attachment-drop .mailbox-item-icon img{width:38px;height:38px;object-fit:contain}.mail-attachment-drop .mailbox-item-icon b{position:absolute;right:1px;bottom:0;font:700 11px Arial;color:#fff;text-shadow:0 1px 2px #000}.mail-attachment-drop .mail-attachment-remove{position:absolute;right:-7px;top:-7px;width:18px;height:18px;padding:0;margin:0;border-radius:50%;border:1px solid #9b7a46;background:#21170e;color:#f0d7a6;font-size:14px;line-height:16px}.mail-attachment-hint{margin:0 0 4px;text-align:center;font-size:10px;color:#8f7b5e}.mailbox-message{display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-areas:'counterpart item' 'subject item';align-items:center;gap:4px 12px;width:100%;box-sizing:border-box;text-align:left;cursor:pointer;color:#d9c39e;background:#17130f;border:1px solid #57442d;padding:10px 11px;transition:border-color .14s,background .14s,box-shadow .14s}.mailbox-message:hover,.mailbox-message:focus-visible{border-color:#c49a53;background:#251b12;box-shadow:0 0 0 1px #c49a5333;outline:none}.mailbox-message.unread{border-color:#c49a53}.mailbox-message-counterpart{grid-area:counterpart;min-width:0;color:#bda780;font-size:10px;letter-spacing:.3px;overflow-wrap:anywhere}.mailbox-message-subject{grid-area:subject;min-width:0;font:15px Georgia,serif;color:#f0dfbf;overflow-wrap:anywhere}.mailbox-message-item{grid-area:item;display:flex;align-items:center;justify-content:center;min-width:36px}.mailbox-item-icon{position:relative;width:36px;height:36px;display:grid;place-items:center;flex:0 0 auto}.mailbox-item-icon img{display:block;width:32px;height:32px;object-fit:contain}.mailbox-item-icon b{position:absolute;right:-2px;bottom:-2px;min-width:12px;text-align:center;font:700 10px Arial;color:#fff;text-shadow:0 1px 2px #000}.mailbox-item-icon .item-tooltip{position:absolute}.mailbox-message-no-item{grid-area:item;color:#b99759;font-size:11px}.mailbox-modal-backdrop,.mailbox-confirm-backdrop{position:fixed;inset:0;z-index:3000;display:grid;place-items:center;padding:20px;box-sizing:border-box;background:#000b;backdrop-filter:blur(2px)}.mailbox-modal,.mailbox-confirm-modal{width:min(520px,100%);max-height:min(82vh,740px);overflow:auto;box-sizing:border-box;padding:20px;border:1px solid #9b7849;background:linear-gradient(180deg,#211710,#120e0b);color:#e5d5b9;box-shadow:0 18px 52px #000d,inset 0 0 0 1px #382719;font:13px Arial,sans-serif}.mailbox-modal-header,.mailbox-confirm-header{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;margin-bottom:14px;padding-bottom:12px;border-bottom:1px solid #4d3823}.mailbox-modal-header small,.mailbox-confirm-header small{display:block;color:#b99759;letter-spacing:1.8px;text-transform:uppercase}.mailbox-modal h2,.mailbox-confirm-modal h2{margin:4px 0 0;color:#f0d9a7;font:22px Georgia,serif;overflow-wrap:anywhere}.mailbox-modal-close{width:28px;height:28px;border:1px solid #5e472e;background:#17110d;color:#d9bf8e;font-size:20px;cursor:pointer}.mailbox-modal-meta{margin:0 0 10px;color:#bda780;line-height:1.45}.mailbox-modal-body{padding:12px;background:#19130e;border:1px solid #43311f;color:#e5d5b9;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.55}.mailbox-modal-attachments{display:flex;flex-wrap:wrap;gap:10px;margin-top:12px}.mailbox-modal-attachment{display:flex;align-items:center;gap:8px;min-width:0;padding:8px 10px;background:#19130e;border:1px solid #43311f;color:#e0c998}.mailbox-modal-attachment small{display:block;color:#ad997a;margin-top:3px}.mailbox-modal-actions,.mailbox-confirm-actions{display:flex;justify-content:flex-end;flex-wrap:wrap;gap:8px;margin-top:18px}.mailbox-modal-actions button,.mailbox-confirm-actions button{border:1px solid #765632;background:#261c12;color:#d9c39e;padding:9px 13px;font:12px Arial;cursor:pointer}.mailbox-modal-actions .primary,.mailbox-confirm-actions .primary{background:linear-gradient(#76542b,#4d351c);border-color:#c49a53;color:#fff0c9;font-weight:bold}.mailbox-modal-actions button:disabled,.mailbox-confirm-actions button:disabled{opacity:.45;cursor:not-allowed}.mailbox-delete-confirm{margin-top:12px;padding:10px;border:1px solid #8e493b;background:#24130f;color:#e5b4a2}.mailbox-delete-confirm p{margin:0 0 8px}.mailbox-error{margin-top:10px;color:#e49a88;line-height:1.4}.mailbox-confirm-summary{display:grid;gap:6px;padding:10px;background:#19130e;border:1px solid #43311f;color:#d7c29f;overflow-wrap:anywhere}.mailbox-confirm-summary strong{color:#f0d9a7}"] })
-export class VendorPanel implements OnDestroy {
+export class VendorPanel {
   /** The respec refusal can land below the fold of the panel: its box is scrolled into sight (the panel only, not the page). */
   @ViewChild('respecRefusal') set respecRefusal(message: ElementRef<HTMLElement> | undefined) {
     const box = message?.nativeElement.parentElement;
@@ -1293,13 +1361,10 @@ export class VendorPanel implements OnDestroy {
     if (hidden > 0) panel.scrollTop += hidden;
   }
   private readonly windows = inject(GameWindowsStore);
+  private readonly router = inject(Router);
+  private readonly worldView = inject(WorldViewState);
   readonly town = inject(TownStore);
   readonly openedMail = signal<any|null>(null);
-  readonly displayedInteractionText = signal('');
-  readonly interactionTyping = signal(false);
-  private interactionTypewriter: ReturnType<typeof setInterval> | null = null;
-  private interactionTextTarget = '';
-  private interactionNpcTarget: string | null = null;
   readonly mailboxDeleteConfirm = signal(false);
   readonly mailDropHovered = signal(false);
   mailAttachment(){ return this.inventory.items().find(row=>row.id===this.vendor.mailboxItemId())??null; }
@@ -1359,71 +1424,21 @@ export class VendorPanel implements OnDestroy {
       this.vendor.resetForTownEntry();
       void this.vendor.load();
     }, { allowSignalWrites: true });
-    effect(() => {
-      const questSpeechOverride = this.vendor.questSpeechOverride();
-      const questInteraction = this.vendor.questInteraction();
-      const npcDialogue = this.vendor.dialogue();
-      const selectedNpc = this.vendor.selectedNpc();
-      const selectedNpcId = selectedNpc?.id ?? null;
-      const npcChanged = selectedNpcId !== this.interactionNpcTarget;
-      this.interactionNpcTarget = selectedNpcId;
-      // A quest action list is not a spoken line. The active fallback override can
-      // update this shared speech surface without replacing the action list itself.
-      const speech = questSpeechOverride ?? (questInteraction && questInteraction.kind !== 'select' ? questInteraction : null);
-      const questText = speech ? this.vendor.localizedInteraction(speech, 'npcText') : '';
-      // The dialogue node is the source of truth for spoken text. The catalog greeting
-      // is only a fallback before the dialogue graph has loaded; never replace its
-      // localized Portuguese line with a different catalog greeting.
-      const npcText = this.vendor.localized(npcDialogue, 'npcText', npcDialogue?.npcText);
-      const greetingField = selectedNpc?.types?.some((type: string) => type === 'storage' || type === 'mailbox') ? 'monologue' : 'greeting';
-      const idleGreeting = selectedNpc?.types?.includes('dialogue') ? '' : this.vendor.localized(selectedNpc, greetingField, selectedNpc?.[greetingField]);
-      const text = String(questText || npcText || idleGreeting || '');
-      // Restart for every NPC selection, even when two NPCs share the same line.
-      if (!npcChanged && text === this.interactionTextTarget) return;
-      this.startInteractionTypewriter(text);
-    }, { allowSignalWrites: true });
   }
-  private startInteractionTypewriter(text: string) {
-    if (this.interactionTypewriter) clearInterval(this.interactionTypewriter);
-    this.interactionTypewriter = null;
-    this.interactionTextTarget = text;
-    this.displayedInteractionText.set('');
-    this.interactionTyping.set(text.length > 0);
-    if (!text) return;
-    let index = 0;
-    this.interactionTypewriter = setInterval(() => {
-      index = Math.min(text.length, index + 1);
-      this.displayedInteractionText.set(text.slice(0, index));
-      if (index >= text.length) {
-        if (this.interactionTypewriter) clearInterval(this.interactionTypewriter);
-        this.interactionTypewriter = null;
-        this.interactionTyping.set(false);
-      }
-    }, 24);
+  /** The selector was opened with the mouse: once chosen, the keys go to the conversation. */
+  protected npcByPointer = false;
+  /** Same as clicking the NPC in the town: the character walks up to them. */
+  chooseNpc(select: HTMLSelectElement) {
+    const id = select.value;
+    this.vendor.selectNpc(id);
+    if (this.npcByPointer) select.blur();
+    const mapId = this.vendor.character.character()?.currentMapId;
+    if (!id || !mapId) return;
+    this.town.approachNpc(id);
+    // They speak over the town, whatever page or view this panel is beside.
+    this.worldView.townChoice.set({ mapId, mode: 'town' });
+    void this.router.navigateByUrl('/play/grind');
   }
-  revealInteractionText() {
-    if (!this.interactionTyping()) return;
-    if (this.interactionTypewriter) clearInterval(this.interactionTypewriter);
-    this.interactionTypewriter = null;
-    this.displayedInteractionText.set(this.interactionTextTarget);
-    this.interactionTyping.set(false);
-  }
-  npcConversationText(npc: any): string {
-    const override = this.vendor.questSpeechOverride();
-    if (override) return this.vendor.localizedInteraction(override, 'npcText');
-    const interaction = this.vendor.questInteraction();
-    if (interaction && interaction.kind !== 'select') return this.vendor.localizedInteraction(interaction, 'npcText');
-    const dialogue = this.vendor.dialogue();
-    if (dialogue) return this.vendor.localized(dialogue, 'npcText', dialogue?.npcText);
-    if (npc?.types?.includes('dialogue')) return '';
-    const field = npc?.types?.some((type: string) => type === 'storage' || type === 'mailbox') ? 'monologue' : 'greeting';
-    return this.vendor.localized(npc, field, npc?.[field]);
-  }
-  showingQuestResponse(): boolean {
-    const kind = this.vendor.questInteraction()?.kind;
-    return !!this.vendor.questSpeechOverride() || (!!kind && kind !== 'select');
-  }
-  ngOnDestroy() { if (this.interactionTypewriter) clearInterval(this.interactionTypewriter); }
   stockAt(slot: number) { return this.vendor.stock().find(x => x.slotIndex === slot); }
   warehouseAt(slot:number) { return this.vendor.warehouse().find(x=>x.slotIndex===slot); }
   warehouseDragData(row:any) { return { source:'warehouse', ...row }; }

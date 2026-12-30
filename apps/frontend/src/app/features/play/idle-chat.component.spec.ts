@@ -9,6 +9,9 @@ import { CharacterStore } from '../../core/game.store';
 import { LocaleService } from '../../core/locale.service';
 import { TownStore } from '../../core/town.store';
 import { IdleChatComponent } from './idle-chat.component';
+import { PartyStore } from '../../core/party.store';
+import { SocialStore } from '../../core/social.store';
+import { ChatDraftStore } from './chat/chat-draft.store';
 import { GmTeleportStore } from '../../core/gm-teleport.store';
 
 describe('IdleChatComponent slash commands', () => {
@@ -75,11 +78,11 @@ describe('IdleChatComponent slash commands', () => {
     TestBed.overrideProvider(ApiService, { useValue: { get } });
     const chat = create();
     const loading = chat.loadHistory();
-    expect(get.calls.count()).toBe(4);
+    expect(get.calls.count()).toBe(5);
     response.next([]); response.complete(); await loading;
   });
 
-  it('honors Retry-After instead of retrying four histories on every reconnect', async () => {
+  it('honors Retry-After instead of retrying every history on every reconnect', async () => {
     let now = 1_000_000;
     spyOn(Date, 'now').and.callFake(() => now);
     const get = jasmine.createSpy('get').and.returnValue(throwError(() => new HttpErrorResponse({
@@ -87,11 +90,11 @@ describe('IdleChatComponent slash commands', () => {
     })));
     TestBed.overrideProvider(ApiService, { useValue: { get } });
     const chat = create(); await chat.loadHistory();
-    expect(get.calls.count()).toBe(4);
+    expect(get.calls.count()).toBe(5);
     now += 14_999; await chat.loadHistory();
-    expect(get.calls.count()).toBe(4);
+    expect(get.calls.count()).toBe(5);
     now++; get.and.returnValue(of([])); await chat.loadHistory();
-    expect(get.calls.count()).toBe(8);
+    expect(get.calls.count()).toBe(10);
     expect(chat.error()).toBe('');
   });
 
@@ -102,9 +105,9 @@ describe('IdleChatComponent slash commands', () => {
     TestBed.overrideProvider(ApiService, { useValue: { get } });
     const chat = create(); await chat.loadHistory();
     now += 59_999; await chat.loadHistory();
-    expect(get.calls.count()).toBe(4);
+    expect(get.calls.count()).toBe(5);
     now++; get.and.returnValue(of([])); await chat.loadHistory();
-    expect(get.calls.count()).toBe(8);
+    expect(get.calls.count()).toBe(10);
   });
 
   it('/sleep in town calls TownStore.sleep and never sends to global chat', async () => {
@@ -115,7 +118,7 @@ describe('IdleChatComponent slash commands', () => {
     expect(town.isTown).toHaveBeenCalledWith('map_town');
     expect(town.sleep).toHaveBeenCalled();
     expect(socket.emit).not.toHaveBeenCalledWith('chat:send', jasmine.anything());
-    expect(chat.draft()).toBe('');
+    expect(chat.draft.text()).toBe('');
     expect(errorRows(chat).length).toBe(0);
   });
 
@@ -159,7 +162,7 @@ describe('IdleChatComponent slash commands', () => {
     await chat.send();
     expect(socket.emit).toHaveBeenCalledOnceWith('gm:command', { line: '/xyz' });
     expect(errorRows(chat).map(r => r.message)).toEqual(['Unknown command.']);
-    expect(chat.draft()).toBe('');
+    expect(chat.draft.text()).toBe('');
   });
 
   it('a GM command answer shows as a System line, never in global chat', async () => {
@@ -233,5 +236,193 @@ describe('IdleChatComponent slash commands', () => {
     expect(chat.open()).toBeTrue();
     expect(fixture.nativeElement.querySelector('.chat-unread')).toBeNull();
     chat.setMarketEnabled(true);
+  });
+});
+
+describe('IdleChatComponent private messages, group and reading', () => {
+  let fixture: any, chat: IdleChatComponent, el: HTMLElement, incoming: Subject<any>, sent: any[], reply: (payload: any) => any, party: ReturnType<typeof signal<any>>, loaded: ReturnType<typeof signal<any>>, character: ReturnType<typeof signal<any>>, history: Record<string, any[]>;
+  let serial = 0;
+  const me = { senderCharacterId: 'hero', username: 'Hero' }, ana = { senderCharacterId: 'ana', username: 'Ana' };
+  const line = (channel: string, message: string, extra: any = ana) => ({ id: `row-${++serial}`, channel, message, sentAt: new Date(Date.now() - 1_000_000 + serial).toISOString(), ...extra });
+  const settle = async () => { fixture.detectChanges(); await new Promise((done) => requestAnimationFrame(() => setTimeout(done))); fixture.detectChanges(); };
+  const receive = async (row: any) => { incoming.next(row); await settle(); };
+  const field = () => el.querySelector<HTMLInputElement>('.chat-compose input')!;
+  const type = (text: string) => { field().value = text; field().dispatchEvent(new Event('input')); fixture.detectChanges(); };
+  const send = async (text?: string) => { if (text !== undefined) type(text); await chat.send(); await settle(); };
+  const rows = () => Array.from(el.querySelectorAll('.chat-row')).map((row) => row.textContent!.replace(/^[\d:]+/, '').trim());
+
+  beforeEach(async () => {
+    for (const key of Object.keys(localStorage)) if (key.startsWith('nanommo.chat')) localStorage.removeItem(key);
+    incoming = new Subject(); sent = []; history = {}; party = signal<any>(null); loaded = signal(true); character = signal<any>({ id: 'hero' });
+    reply = (payload) => line(payload.channel, payload.message, { ...me, targetName: payload.target, items: payload.items && [{ itemId: 'mat_herbs' }] });
+    TestBed.configureTestingModule({
+      imports: [IdleChatComponent],
+      providers: [
+        { provide: ApiService, useValue: { get: (path: string) => of(history[/history\/(\w+)/.exec(path)?.[1] ?? ''] ?? []), post: (_path: string, body: any) => of([{ characterId: body.name.toLowerCase(), name: body.name }]) } },
+        { provide: GameSocketService, useValue: { connected: true, connect() {}, on: (event: string) => event === 'chat:message' ? incoming : new Subject(), onConnectionState: () => new Subject(), emit: async (event: string, payload: any) => { sent.push([event, payload]); return reply(payload); } } },
+        { provide: TownStore, useValue: { isTown: () => false } },
+        { provide: CharacterStore, useValue: { character } },
+        { provide: PartyStore, useValue: { party, loaded } },
+      ],
+    });
+    TestBed.inject(LocaleService).setLocale('en-US');
+    fixture = TestBed.createComponent(IdleChatComponent); chat = fixture.componentInstance; el = fixture.nativeElement;
+    document.body.append(el);
+    await settle();
+  });
+  afterEach(() => { TestBed.inject(ChatDraftStore).clear(); el.remove(); });
+
+  it('turns pink with /pm, the name and a space, and shows both sides of the talk', async () => {
+    type('/pm Ana'); expect(field().classList).not.toContain('to-one');
+    type('/pm Ana '); expect(field().classList).toContain('to-one');
+    await send('/pm Ana oi');
+    expect(sent).toEqual([['chat:send', { channel: 'whisper', message: 'oi', target: 'Ana' }]]);
+    await receive(line('whisper', 'oi, Hero', { ...ana, targetName: 'Hero' }));
+    expect(rows()).toEqual(['To Ana:oi', 'From Ana:oi, Hero']);
+    expect(el.querySelectorAll('.whisper-row').length).toBe(2);
+    expect(field().value).toBe('');
+    type('/r '); expect(field().classList).toContain('to-one');
+    expect(field().value).withContext('who gets it is on the screen').toBe('/pm Ana ');
+    await send('/r já vou');
+    expect(sent.at(-1)).toEqual(['chat:send', { channel: 'whisper', message: 'já vou', target: 'Ana' }]);
+  });
+
+  it('/r answers whoever wrote before it was typed, not whoever writes meanwhile', async () => {
+    await receive(line('whisper', 'oi', { ...ana, targetName: 'Hero' }));
+    type('/r segredo');
+    await receive(line('whisper', 'e aí', { senderCharacterId: 'bob', username: 'Bob', targetName: 'Hero' }));
+    await send();
+    expect(sent).toEqual([['chat:send', { channel: 'whisper', message: 'segredo', target: 'Ana' }]]);
+    // Typed with nobody to answer: the first one who writes is not sent it by surprise.
+    TestBed.inject(ChatDraftStore).clear(); fixture.componentInstance.messages.set([]);
+    type('/r oi');
+    await receive(line('whisper', 'olá', { senderCharacterId: 'bob', username: 'Bob', targetName: 'Hero' }));
+    await send();
+    expect([sent.length, field().value]).toEqual([1, '/pm Bob oi']);
+    TestBed.inject(ChatDraftStore).clear();
+    await send('/r');
+    expect([sent.length, field().value]).toEqual([1, '/pm Bob ']);
+  });
+
+  it('a line for the group asks before going to the Global, even in another group or after another page', async () => {
+    party.set({ id: 'p' }); await settle();
+    el.querySelector<HTMLButtonElement>('.party-channel')!.click();
+    type('segredo do grupo');
+    party.set(null); await settle();
+    party.set({ id: 'other' }); await settle();
+    fixture.destroy(); fixture = TestBed.createComponent(IdleChatComponent); chat = fixture.componentInstance; el = fixture.nativeElement; document.body.append(el); await settle();
+    await send();
+    expect([sent.length, field().value]).toEqual([0, 'segredo do grupo']);
+    // Choosing where it goes is an answer.
+    party.set(null); await settle(); party.set({ id: 'p' }); await settle();
+    el.querySelector<HTMLButtonElement>('.party-channel')!.click();
+    party.set(null); await settle(); party.set({ id: 'p' }); await settle();
+    el.querySelector<HTMLButtonElement>('.chat-channel button')!.click();
+    await send();
+    expect(sent.at(-1)).toEqual(['chat:send', { channel: 'global', message: 'segredo do grupo' }]);
+  });
+
+  it('before the group is known the line stays for the group', async () => {
+    TestBed.inject(ChatDraftStore).channel.set('party');
+    loaded.set(false); party.set(null); await settle();
+    expect(TestBed.inject(ChatDraftStore).channel()).toBe('party');
+    loaded.set(true); await settle();
+    expect(TestBed.inject(ChatDraftStore).channel()).toBe('global');
+  });
+
+  it('another character on this browser starts with an empty line', async () => {
+    const draft = TestBed.inject(ChatDraftStore);
+    type('/pm Ana segredo'); await settle();
+    character.set(null); await settle();
+    expect(draft.text()).toBe('/pm Ana segredo');
+    character.set({ id: 'someone-else', name: 'Other' }); await settle();
+    expect([draft.text(), draft.channel()]).toEqual(['', 'global']);
+  });
+
+  it('says what is missing, and never sends a private line to the Global', async () => {
+    for (const text of ['/r oi', '/pm', '/pm Ana', '/block']) await send(text);
+    expect(sent).toEqual([]);
+    expect(rows()).toEqual(['Nobody sent you a private message yet.', 'Write /pm, the name and the message.', 'Write /pm, the name and the message.', 'Write /block and the name.']);
+  });
+
+  it('keeps the text when the server refuses, and says why', async () => {
+    reply = () => ({ success: false, error: 'TARGET_OFFLINE' });
+    await send('/pm Ana oi');
+    expect([field().value, rows()]).toEqual(['/pm Ana oi', ['Ana is offline.']]);
+    TestBed.inject(ChatDraftStore).clear();
+    TestBed.inject(ChatDraftStore).addItem({ id: 'row', itemId: 'mat_herbs' });
+    reply = () => ({ success: false, error: 'CHAT_ITEM_GONE' });
+    await send();
+    expect(sent.at(-1)).toEqual(['chat:send', { channel: 'global', message: '[[0]]', items: ['row'] }]);
+    expect(field().value).toBe('[mat_herbs]');
+  });
+
+  it('shows an item of the line as a name that can be focused, with its card', async () => {
+    await receive(line('global', 'vendo [[0]] barato', { ...ana, items: [{ itemId: 'mat_herbs', instanceData: null }] }));
+    const item = el.querySelector<HTMLElement>('.chat-item')!;
+    expect(item.textContent).toContain('[mat_herbs]');
+    expect(item.tabIndex).toBe(0);
+    expect(item.querySelector('app-item-tooltip')).toBeTruthy();
+    expect(rows()[0]).toMatch(/^Anavendo \[mat_herbs\].* barato$/s);
+  });
+
+  it('offers Global or Group only in a group; leaving it asks before the text goes to the Global', async () => {
+    expect(el.querySelector('.chat-channel')).toBeNull();
+    history['party'] = [line('party', 'bem-vindo')];
+    party.set({ id: 'p' }); await settle();
+    expect(rows()).toEqual(['Anabem-vindo']);
+    el.querySelector<HTMLButtonElement>('.party-channel')!.click();
+    await send('vamos?');
+    expect(sent.at(-1)).toEqual(['chat:send', { channel: 'party', message: 'vamos?' }]);
+    type('segredo do grupo');
+    party.set(null); await settle();
+    expect(el.querySelector('.chat-channel')).toBeNull();
+    await send();
+    expect([sent.length, field().value]).toEqual([1, 'segredo do grupo']);
+    expect(rows().at(-1)).toContain('You left the group');
+    await send();
+    expect(sent.at(-1)).toEqual(['chat:send', { channel: 'global', message: 'segredo do grupo' }]);
+  });
+
+  it('never moves what is being read further up', async () => {
+    for (let i = 0; i < 40; i++) incoming.next(line('global', `antiga ${i}`));
+    await settle();
+    const box = el.querySelector<HTMLElement>('.chat-history')!;
+    const atEnd = () => box.scrollHeight - box.scrollTop - box.clientHeight <= 8;
+    expect(atEnd()).toBeTrue();
+    box.scrollTop = 200; box.dispatchEvent(new Event('scroll')); await settle();
+    const read = Array.from(box.querySelectorAll<HTMLElement>('.chat-row')).find((row) => row.getBoundingClientRect().top >= box.getBoundingClientRect().top)!;
+    const top = read.getBoundingClientRect().top;
+    TestBed.inject(ChatNoticeService).error('Inventory is full');
+    for (let i = 0; i < 60; i++) incoming.next(line('global', `nova ${i}`));
+    await settle(); await settle();
+    expect(box.scrollTop).toBe(200);
+    expect(read.isConnected).toBeTrue();
+    expect(read.getBoundingClientRect().top).toBeCloseTo(top, 0);
+    expect(box.querySelectorAll('.chat-row').length).toBe(101);
+    el.querySelector<HTMLButtonElement>('.chat-new')!.click(); await settle(); await settle();
+    expect(atEnd()).toBeTrue();
+    expect(el.querySelector('.chat-new')).toBeNull();
+    expect(box.querySelectorAll('.chat-row').length).toBe(40);
+    await receive(line('global', 'seguindo'));
+    expect(atEnd()).toBeTrue();
+  });
+
+  it('keeps at most 200 lines while reading', async () => {
+    for (let i = 0; i < 40; i++) incoming.next(line('global', `antiga ${i}`));
+    await settle();
+    const box = el.querySelector<HTMLElement>('.chat-history')!;
+    box.scrollTop = 0; box.dispatchEvent(new Event('scroll')); await settle();
+    for (let i = 0; i < 230; i++) incoming.next(line('global', `nova ${i}`));
+    await settle();
+    expect(box.querySelectorAll('.chat-row').length).toBe(200);
+  });
+
+  it('/block hides at once what that player wrote', async () => {
+    await receive(line('global', 'spam')); await receive(line('global', 'oi', { senderCharacterId: 'bia', username: 'Bia' }));
+    await send('/block Ana');
+    expect(sent).toEqual([]);
+    expect(rows()).toEqual(['Biaoi', 'You blocked Ana.']);
+    expect(TestBed.inject(SocialStore).isBlocked('ana')).toBeTrue();
   });
 });

@@ -25,7 +25,7 @@ Decisão do Thiago: patrulha é sempre **monstro novo**. O Mudflat Crocodile nã
 | Patrulha | Onde | Números iniciais | Comportamento |
 |---|---|---|---|
 | **Stonehide Tusker**, javali com couro de pedra | Menace Hills 1 e 2 (jogador 10+) | Nível 15; velocidade de fuga 45; ATK ~75, HP ~1.600 (o Dire Wolf tem 44 e 591) | Só ataca. Fugir: 81% sem bota no nível 10, 99% com bota T1 |
-| **Mapinguari**, o gigante fedorento da mata | Kwaiouá Forest 4 e Caetê 5 (jogador 27+) | Nível 34; velocidade 60; bate forte e devagar | Primeira ação: fedor com 80% de chance de Slow + Poison. Com bota T2, fugir vai de 99% para ~19% depois do Slow. Ocupa o papel do zumbi |
+| **Mapinguari**, o gigante fedorento da mata | Kwaiouá Forest 3 e Iporá Beach 3 (jogador 27+) | Nível 34; velocidade 60; bate forte e devagar | Primeira ação: fedor com 80% de chance de Slow + Poison. Com bota T2, fugir vai de 99% para ~19% depois do Slow. Ocupa o papel do zumbi |
 | **Cinder Golem** (modelo pronto) | A definir, 60+ | Refazer: o `moveSpd` de hoje (104) é rápido demais | `atacar`, depois `Rage` |
 
 **Junto com elas:**

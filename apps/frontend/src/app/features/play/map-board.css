@@ -35,11 +35,6 @@
   color: #ddc9aa;
   margin: 4px 0 0;
 }
-.map-meta > span {
-  font: 18px Arial;
-  color: #ecd9b0;
-  text-shadow: 0 1px 2px #000, 0 0 5px #000;
-}
 .viewport {
   width: 100%;
   height: auto;
@@ -197,6 +192,9 @@
 .activity-gauge.gathering .activity-gauge-fill {
   background: #c57724;
 }
+.activity-gauge.paused { width: 256px; }
+.activity-gauge.paused .activity-gauge-fill { opacity: 0.5; }
+.activity-gauge.paused strong { font-size: 12px; white-space: nowrap; }
 .activity-gauge strong {
   position: absolute;
   inset: 0;
@@ -332,7 +330,7 @@
 /* Town scene (map | house toggle). The scene fills the viewport under the map head. */
 .map-buttons { position: absolute; right: 18px; top: 18px; z-index: 6; display: grid; justify-items: center; gap: 10px; }
 /* A low browser window: two by two, or the last ones would run under the chat. */
-@media (max-height: 710px) {
+@media (max-height: 755px) {
   .map-buttons { grid-template-columns: 40px 40px; justify-content: center; }
   .map-buttons > :not(app-window-button) { grid-column: 1 / -1; }
 }

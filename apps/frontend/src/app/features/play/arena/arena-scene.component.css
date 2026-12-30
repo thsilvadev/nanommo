@@ -14,6 +14,9 @@ app-arena-scene .arena-stage { position: absolute; inset: 0; cursor: grab; touch
 app-arena-scene .arena-stage:active { cursor: grabbing; }
 app-arena-scene .arena-stage canvas { width: 100% !important; height: 100% !important; }
 app-arena-scene .arena-failed { position: absolute; inset: 0; display: grid; place-items: center; margin: 0; color: #d0b98f; font: 16px Georgia; text-align: center; padding: 24px; }
+/* Whoever runs by behind the fight: under the fighters' names and bars. */
+app-arena-scene app-arena-passers { position: absolute; inset: 0; pointer-events: none; z-index: 1; }
+app-arena-scene app-arena-passers app-player-popover { pointer-events: auto; }
 app-arena-scene .arena-hud-layer { position: absolute; inset: 0; pointer-events: none; z-index: var(--arena-z-hud); }
 app-arena-scene .arena-hud { position: absolute; left: 0; top: 0; width: 76px; margin-left: -38px; margin-top: -30px; display: flex; flex-direction: column; gap: 2px; align-items: stretch; will-change: transform; }
 /* The name is never cut: as wide as it needs, centred on the bars' axis, overflowing both sides equally. */
