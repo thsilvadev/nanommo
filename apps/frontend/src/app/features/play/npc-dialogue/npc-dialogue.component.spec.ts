@@ -11,6 +11,7 @@ const NPCS: Record<string, any> = {
   spitz: { id: 'spitz', name: 'Spitz', types: ['vendor'], greeting: 'Good steel from Caete.' },
   storage: { id: 'storage', name: 'Storage', types: ['storage'], greeting: 'no', monologue: 'Safe here.' },
   piata: { id: 'piata', name: 'Piatã', types: ['dialogue', 'alchemy'], greeting: 'never this one' },
+  post: { id: 'post', name: 'Mailbox', types: ['mailbox'], greeting: 'no', monologue: 'Your letters.' },
   mute: { id: 'mute', name: 'Mute', types: ['vendor'] },
 };
 
@@ -28,7 +29,7 @@ describe('The conversation with an NPC', () => {
     calls = [];
     const selectedNpcId = signal('');
     vendor = {
-      selectedNpcId, selectedNpc: computed(() => NPCS[selectedNpcId()] ?? null), questSpeechOverride: signal(null), questInteraction: signal(null), dialogue: signal(null),
+      talks: signal(0), selectedNpcId, selectedNpc: computed(() => NPCS[selectedNpcId()] ?? null), questSpeechOverride: signal(null), questInteraction: signal(null), dialogue: signal(null),
       talkOnScreen: signal(false), busy: signal(false), questBusy: signal(false), talkError: signal(null), selectNpc: (id: string) => { calls.push(['npc', id]); selectedNpcId.set(id); },
       localized: (row: any, field: string, fallback?: string) => row?.[field] ?? fallback ?? '', localizedInteraction: (row: any, field: string) => row?.[field],
       questActionHasNotification: (action: any) => action.questId === 'new',
@@ -93,6 +94,30 @@ describe('The conversation with an NPC', () => {
     vendor.dialogue.set({ npcText: 'Another long line.', choices: [] }); letters(2);
     $('.box')!.click(); fixture.detectChanges();
     expect(said()).toBe('Another long line.');
+  });
+
+  it('without answers a click completes the line and the next one closes the box, not the shop; it opens again when asked', () => {
+    talk('loren'); letters(3); expect(speech.talkingTo()).toBe('loren');
+    $('.box')!.click(); fixture.detectChanges();
+    expect(said()).toBe('Good steel from Caete.');
+    $('.box')!.click(); letters(1);
+    expect([$('.talk'), speech.talkingTo(), vendor.selectedNpcId(), calls]).toEqual([null, '', 'loren', []]);
+    expect(key(' ').defaultPrevented).withContext('nothing to complete').toBeFalse();
+    vendor.talks.set(1); letters(2);
+    expect([said(), speech.talkingTo()]).toEqual(['Go', 'loren']);
+    $('.box')!.click(); $('.box')!.click(); letters(1); expect($('.talk')).toBeNull();
+    talk('spitz'); letters(1); expect(said()).withContext('somebody else speaks').toBe('G');
+  });
+
+  it('with answers a click never closes the box', () => {
+    talk('piata'); vendor.dialogue.set({ npcText: 'Yes?', choices: [{ id: 'a', text: 'a' }] }); letters(1);
+    for (let i = 0; i < 3; i++) { $('.box')!.click(); fixture.detectChanges(); }
+    expect([said(), speech.talkingTo(), calls]).toEqual(['Yes?', 'piata', []]);
+  });
+
+  it('the mailbox does not speak', () => {
+    talk('post'); letters(5);
+    expect([$('.talk'), speech.talkingTo()]).toEqual([null, '']);
   });
 
   it('arrows and Enter choose, Esc ends; Enter only completes a line still being said', () => {

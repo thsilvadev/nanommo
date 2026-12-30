@@ -1,11 +1,11 @@
 import * as THREE from 'three';
 import { mulberry32Seed } from '@nanommo/shared';
-import type { AnimationState } from '../../../../shared/character-animation/animation-state';
+import { CLIP_SECONDS, type AnimationState } from '../../../../shared/character-animation/animation-state';
 import type { ArenaRegionId } from '../arena-region';
 import { ARENA_RELIEF } from '../arena-scenery';
 import { arenaShore, terrainHeight } from '../arena-terrain';
 import type { ArenaCharacterLook } from '../arena.types';
-import { PASSER_GAP_M, PASSER_SPEED_M_S, passingRun, slotAt, type PassingRun } from './passer-schedule';
+import { PASSER_GAP_M, PASSER_WALK_MS, passerMove, passingRun, slotAt, type PasserStopKind, type PassingRun } from './passer-schedule';
 
 export interface PasserPlayer { characterId: string; name: string; level: number; online: boolean; partyId: string | null; partyLeaderId: string | null; look: ArenaCharacterLook }
 /** Over the head of somebody running by; `feetY`: where they step (CSS px, like the fighters' anchors). */
@@ -27,7 +27,7 @@ const STRIP: readonly [number, number] = [-17, -20];
 const STRIPS: Partial<Record<ArenaRegionId, readonly [number, number]>> = { gods_bridge: [-13.8, -13.8], kwaioua_forest: [-13.4, -14.2], caete: [-13.4, -14.2] };
 /** Bodies load this long before they are due; one that is not ready this long after misses its turn. */
 const LEAD_MS = 8_000, LATE_MS = 6_000;
-/** Nobody runs for longer (a camera turned along the strip meanwhile never sees them leave). */
+/** Nobody runs for longer, a stop aside (a camera turned along the strip meanwhile never sees them leave). */
 const RUN_MAX_MS = 30_000;
 /** A camera turned so far that it sees more of the strip than this has no near edge to come from: nobody runs. */
 const VIEW_MAX_M = 110;
@@ -39,7 +39,22 @@ const SLOW_FRAME_MS = 38, SLOW_WINDOW_MS = 3_000, REST_MS = 60_000;
 const MARGIN_M = 2;
 
 interface Runner { /** Their place in the group: it stays when somebody else is taken out. */ index: number; player: PasserPlayer; body: PasserBody; ready: boolean }
-interface Pass { run: PassingRun; runners: Runner[]; failed: boolean; /** Null until they run. */ from: { atMs: number; x: number; walkedM: number } | null }
+interface Pass { run: PassingRun; runners: Runner[]; failed: boolean; /** Null until they run. */ from: { atMs: number; x: number; walkedM: number; /** Where the first of them stops, from `x`. */ stopM: number | null } | null }
+
+/** Kneeling takes this much of the Gather clip, the hands are busy up to the second instant, and then they get up. */
+const KNELT_MS = 1_200, RISE_MS = 3_600, GATHER_MS = CLIP_SECONDS.Gather * 1000, SIT_DOWN_MS = CLIP_SECONDS.SitDown * 1000, TURN_MS = 500;
+
+/** Somebody who stopped for `stayMs`, `ms` into it. The clips play there and back, so they last as long as the stop. */
+function stayState(kind: PasserStopKind, ms: number, stayMs: number, nowMs: number, loopOffsetMs: number): AnimationState {
+  const at = (clip: 'Gather' | 'SitDown', clipMs: number): AnimationState => ({ base: 'Idle', loopOffsetMs, oneShot: { clip, startedAtMs: nowMs - clipMs, speed: 1 } });
+  if (kind === 'sit') return ms < SIT_DOWN_MS ? at('SitDown', ms) : ms > stayMs - SIT_DOWN_MS ? at('SitDown', stayMs - ms) : { base: 'Sit', loopOffsetMs };
+  const riseAt = stayMs - (GATHER_MS - RISE_MS), busy = riseAt - KNELT_MS, reach = RISE_MS - KNELT_MS;
+  if (ms < KNELT_MS) return at('Gather', ms);
+  if (ms >= riseAt) return at('Gather', RISE_MS + ms - riseAt);
+  // An odd number of halves, there and back, ends where they get up.
+  const halves = Math.max(1, 2 * Math.floor(busy / reach / 2) + 1), phase = (ms - KNELT_MS) / busy * halves, half = Math.floor(phase), part = phase - half;
+  return at('Gather', KNELT_MS + reach * (half % 2 ? 1 - part : part));
+}
 
 /** Other players running by behind the fight. A layer of its own: the battle, its camera and its actors do not know of it. */
 export class PasserLayer {
@@ -55,6 +70,8 @@ export class PasserLayer {
   private frames = 0;
   private span = 0;
   private restUntil = -Infinity;
+  /** Slot and list that gave nobody: not drawn again on every frame. */
+  private nobody: { slot: number; players: readonly PasserPlayer[] } | null = null;
   private readonly point = new THREE.Vector3();
   private readonly matrix = new THREE.Matrix4();
 
@@ -93,17 +110,23 @@ export class PasserLayer {
       if (pass.failed || nowMs > pass.run.startMs + LATE_MS) { this.clear(); return; }
       if (!pass.runners.every((runner) => runner.ready)) return;
       if (!view || view[1] - view[0] > VIEW_MAX_M) { this.clear(); return; }
-      pass.from = { atMs: nowMs, x: direction > 0 ? view[0] - MARGIN_M : view[1] + MARGIN_M, walkedM };
+      const { stop } = pass.run;
+      pass.from = { atMs: nowMs, x: direction > 0 ? view[0] - MARGIN_M : view[1] + MARGIN_M, walkedM, stopM: stop && MARGIN_M + (view[1] - view[0]) * stop.at };
     }
-    const ranMs = nowMs - pass.from.atMs, head = pass.from.x + direction * PASSER_SPEED_M_S * ranMs / 1000 - (walkedM - pass.from.walkedM);
+    const { stop } = pass.run, stayMs = stop?.ms ?? 0, ranMs = nowMs - pass.from.atMs, move = passerMove(ranMs, pass.from.stopM, stayMs);
+    const head = pass.from.x + direction * move.m - (walkedM - pass.from.walkedM);
     const last = head - direction * PASSER_GAP_M * pass.runners.at(-1)!.index;
     // Gone once the last of them is past the far edge of what the camera sees now, wherever it turned.
     const left = !view || (direction > 0 ? last - view[1] : view[0] - last) > MARGIN_M;
-    if (ranMs < 0 || ranMs > RUN_MAX_MS || left) { this.clear(); return; }
+    if (ranMs < 0 || ranMs > RUN_MAX_MS + (stop ? stayMs + PASSER_WALK_MS : 0) || left) { this.clear(); return; }
     for (const { index, player, body } of pass.runners) {
       const x = head - direction * PASSER_GAP_M * index;
       body.elevation = terrainHeight(x + walkedM, z, ARENA_RELIEF[region], arenaShore(region));
-      body.drive({ base: 'Sprint', loopOffsetMs: mulberry32Seed(player.characterId) % 667 }, nowMs, x, z, direction * Math.PI / 2);
+      const loopOffsetMs = mulberry32Seed(player.characterId) % 667, kind = stop?.kinds[index] ?? 'gather', { stayedMs } = move;
+      const state: AnimationState = move.phase === 'stay' ? stayState(kind, stayedMs, stayMs, nowMs, loopOffsetMs) : { base: move.phase === 'walk' ? 'Walk' : 'Sprint', loopOffsetMs };
+      // Half turned to the picture while they are at it, and back again.
+      const turned = move.phase === 'stay' ? THREE.MathUtils.smoothstep(Math.min(stayedMs, stayMs - stayedMs), 0, TURN_MS) : 0;
+      body.drive(state, nowMs, x, z, direction * THREE.MathUtils.lerp(Math.PI / 2, kind === 'sit' ? 0.35 : 0.75, turned));
       body.object3d.visible = true;
     }
   }
@@ -123,8 +146,10 @@ export class PasserLayer {
     if (!this.mapId || frameAt < this.restUntil) return;
     const slot = slotAt(nowMs + LEAD_MS);
     if (slot <= this.lastSlot) return;
+    if (this.nobody?.slot === slot && this.nobody.players === this.players) return;
     const run = passingRun(this.mapId, this.players, slot, this.reduced ? 1 : MAX_PASSERS);
     // The list may still be on its way: asked again on the next frame, while there is time.
+    this.nobody = run ? null : { slot, players: this.players };
     if (!run || nowMs < run.startMs - LEAD_MS) return;
     this.lastSlot = slot;
     // Opened in the middle of it: the next one.

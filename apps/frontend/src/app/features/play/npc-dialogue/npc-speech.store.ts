@@ -13,7 +13,8 @@ export class NpcSpeechStore {
   /** The whole line: a quest's, else the dialogue's, else the greeting. */
   readonly text = computed<string>(() => {
     const npc: any = this.vendor.selectedNpc();
-    if (!npc) return '';
+    // The mailbox has letters, not a conversation.
+    if (!npc || npc.types?.includes('mailbox')) return '';
     const interaction = this.vendor.questInteraction();
     // A list of quests is not a spoken line; the line of the quest just clicked shows over that list.
     const quest = this.vendor.questSpeechOverride() ?? (interaction && interaction.kind !== 'select' ? interaction : null);
@@ -24,7 +25,7 @@ export class NpcSpeechStore {
     if (line) return String(line);
     // Until the dialogue arrives there is no line: its greeting must not be swapped for another one.
     if (npc.types?.includes('dialogue')) return '';
-    const field = npc.types?.some((type: string) => type === 'storage' || type === 'mailbox') ? 'monologue' : 'greeting';
+    const field = npc.types?.includes('storage') ? 'monologue' : 'greeting';
     return String(this.vendor.localized(npc, field, npc[field]) || '');
   });
   /** How many letters of it are on the screen. */
@@ -52,6 +53,10 @@ export class NpcSpeechStore {
     const choices = (this.vendor.dialogue()?.choices ?? []).filter((choice: any) => choice.id !== 'alchemy' || !this.vendor.selectedNpc()?.types.includes('alchemy'));
     return [...quests, ...choices.map((choice: any) => answer(`choice:${choice.id}`, this.vendor.localized(choice, 'text', choice.text), () => this.vendor.chooseDialogue(choice.id)))];
   });
+  /** The player heard them out and closed the box; the shop beside it stays. */
+  readonly closed = signal(false);
+  /** Who has the box open; '' when nobody. */
+  readonly talkingTo = computed(() => { const npc: any = this.vendor.selectedNpc(); return npc && !this.closed() && !npc.types?.includes('mailbox') ? this.vendor.selectedNpcId() : ''; });
   readonly busy = computed(() => this.vendor.busy() || this.vendor.questBusy());
   readonly error = this.vendor.talkError;
 
@@ -59,14 +64,23 @@ export class NpcSpeechStore {
 
   constructor() {
     // From the first letter for every NPC chosen, also when two say the same.
-    effect(() => { this.vendor.selectedNpcId(); this.text(); untracked(() => this.start()); }, { allowSignalWrites: true });
+    effect(() => { this.vendor.selectedNpcId(); this.vendor.talks(); this.text(); untracked(() => this.start()); }, { allowSignalWrites: true });
+    // An answer that arrives later opens it again.
+    const answerable = computed(() => this.answers().length > 0);
+    effect(() => { if (answerable()) untracked(() => this.closed.set(false)); }, { allowSignalWrites: true });
   }
 
+  /** A click on the box: the whole line, then, with nothing to answer, goodbye to it. */
+  advance(): void {
+    if (this.typing()) this.reveal();
+    else if (!this.answers().length && !this.busy()) this.closed.set(true);
+  }
   reveal(): void { this.stop(); this.shown.set(this.text().length); }
   end(): void { this.vendor.selectNpc(''); }
 
   private start(): void {
     this.stop();
+    this.closed.set(false);
     this.shown.set(0);
     if (!this.text()) return;
     if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) { this.reveal(); return; }

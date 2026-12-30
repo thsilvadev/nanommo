@@ -1895,7 +1895,8 @@ Successful battle resolution updates configured kill objectives and makes an ind
 
 ### Other players in the arena — 2026-12-30
 
-- Every 20 to 40 s somebody who is on the same map runs by behind the fight, with their body, gear and name; a group runs together, up to 3 (1 on a machine that already lowered its resolution). Offline characters too.
+- Somebody who is on the same map runs by behind the fight, with their body, gear and name; a group runs together, up to 3 (1 on a machine that already lowered its resolution). Offline characters too. At most one pass every 20 to 40 s, and the same character (or group) only comes back after six minutes or so: with few people on the map, most of the time nobody passes.
+- Not quite half of them stop on the way, inside the picture, for 10 to 22 s: each one kneels to gather or, less often, sits on a stool; then they run on. Which one, where and for how long also come from the map and the clock.
 - Who, when and from which side come from the map and the clock: two players on the same map see the same person. My own group and whoever I blocked never pass.
 - Clicking somebody online opens the card (private message, group, friend, block); a fighter in front of them takes the click. Offline: nothing.
 - They are scenery: always behind the fighters, no shadow, names under the fighters' bars, never in the tournament. If the fight stays under 26 frames a second for 3 s, nobody new comes for a minute. With the camera turned so far along the strip that it has no near edge, nobody runs: they never appear or vanish inside the picture. Whoever I block disappears at once.
@@ -1921,7 +1922,11 @@ Successful battle resolution updates configured kill objectives and makes an ind
 - **Line:** the quest's, else the dialogue's, else the greeting. One letter every 24 ms, starting over for each NPC chosen. Item and place names are highlighted.
 - **Answers:** quest actions first, then the dialogue's choices. They show dimmed while the NPC speaks and work once the line ends. Brewing, crafting, cooking and the shop stay in the side panel.
 - **Keys:** a click or Space completes the line; arrows and Enter choose; Esc ends. No key acts while the player is writing. With nothing to answer, Enter goes to the chat.
-- **Ending:** clicking the ground also ends it and returns the selector to "Choose NPC to interact". Dragging the camera does not.
+- **Click on the box:** first the whole line; with nothing to answer, the next one closes the box, and the shop or service in the side panel stays. With answers a click never closes it. Choosing the NPC again opens it again.
+- **Ending:** clicking the ground ends it and returns the selector to "Choose NPC to interact"; up close that click sends nobody walking.
+- **Camera:** choosing an NPC, by a click or in the panel, glides the camera to the front of them, near the ground; it follows one who walks. Whoever stands between, your own character included, and any obstacle over their face are not drawn meanwhile. When the box closes, or the conversation ends, it glides back to exactly where it was. Dragging or the wheel gives the camera back at once, and the conversation goes on.
+- **Look:** night blue and silver, see-through, away from the brown and gold of the players' sale signs.
+- **Mailbox:** it does not speak and the camera stays; only its panel opens.
 - **Turning in:** only by talking to the NPC. The Quests window says "Take the items to {name}." or "Go talk to {name}.". With no room in the bag the reason shows in the box and the quest stays active.
 
 ### Quest dialogue readability and NPC action flow — 2026-10-24

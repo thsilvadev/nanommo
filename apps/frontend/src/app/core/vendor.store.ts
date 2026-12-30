@@ -45,6 +45,8 @@ export class VendorStore {
   readonly talkOnScreen=signal(false);
   /** One more each time an NPC is chosen or left: an answer that comes after that is not for who is here now. */
   private selections=0;
+  /** Grows with every choice of an NPC, the one already chosen included. */
+  readonly talks=signal(0);
   private talkFailed(message:string,talk=this.selections){if(talk!==this.selections)return;this.talkFailure.set(message);this.error.set(message);}
   /** True only after /interaction successfully establishes whether this NPC has quest dialogue. */
   readonly questInteractionResolved=signal(false);
@@ -516,6 +518,7 @@ export class VendorStore {
     this.saleConfirmation.set(null);
     this.selections++;
     this.selectedNpcId.set(id);
+    this.talks.update(count=>count+1);
     if(id==='dona_zefa') this.audio.playMoment?.('zefa_greeting');
     void this.notifications.acknowledge(this.npcDiscoveryKey(id));
     this.stock.set([]);

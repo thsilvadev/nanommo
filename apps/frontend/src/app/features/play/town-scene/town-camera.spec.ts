@@ -153,4 +153,51 @@ describe('TownCamera', () => {
       expect(cam.camera.projectionMatrix.toArray()).toEqual(plain.camera.projectionMatrix.toArray());
     });
   });
+
+  describe('close to somebody', () => {
+    const snapshot = (cam: TownCamera) => [...cam.camera.position.toArray(), ...viewDir(cam).toArray()].map((n) => Number(n.toFixed(4)));
+    const glide = (cam: TownCamera, ms = 3000) => { for (let t = 0; t < ms; t += 16) cam.step(16); };
+
+    it('stands in front of them, near the ground, whatever way they face, and comes back to the very same view', () => {
+      for (const facing of [45, 0, -90, 135, -157]) {
+        const cam = new TownCamera(1100, 860, def);
+        cam.setBottomInset(200); cam.centerOn(20, 30); cam.zoomBy(0.7); cam.step(Infinity);
+        const before = snapshot(cam), at = { x: 50, y: 0, z: 40, facing: facing * Math.PI / 180 };
+        cam.focusOn(() => at); glide(cam);
+        const to = cam.camera.position.clone().sub(new THREE.Vector3(at.x, 0, at.z));
+        expect(Math.cos(Math.atan2(to.x, to.z) - at.facing)).withContext(`facing ${facing}`).toBeGreaterThan(0.93);
+        expect(to.y).toBeLessThan(2.5); expect(Math.hypot(to.x, to.z)).toBeLessThan(10);
+        const head = new THREE.Vector3(at.x, 1.7, at.z).project(cam.camera), feet = new THREE.Vector3(at.x, 0, at.z).project(cam.camera);
+        expect(Math.abs(head.x)).toBeLessThan(0.1); expect(head.y).toBeGreaterThan(0); expect(head.y).toBeLessThan(0.75); expect(feet.y).toBeGreaterThan(-1);
+        cam.focusOn(null); glide(cam);
+        expect(snapshot(cam)).toEqual(before);
+      }
+    });
+
+    it('goes there without a jump, and from one to another too', () => {
+      const cam = new TownCamera(1100, 860, def); let last = cam.camera.position.clone(), far = 0;
+      const watch = () => { for (let i = 0; i < 120; i++) { cam.step(16); far = Math.max(far, last.distanceTo(cam.camera.position)); last = cam.camera.position.clone(); } };
+      cam.focusOn(() => ({ x: 50, y: 0, z: 40, facing: 0 })); watch();
+      cam.focusOn(() => ({ x: 20, y: 0, z: 20, facing: 3 })); watch();
+      cam.focusOn(null); watch();
+      expect(far).toBeLessThan(3);
+    });
+
+    it('follows somebody who walks', () => {
+      const cam = new TownCamera(1100, 860, def), at = { x: 30, y: 0, z: 30, facing: 0 };
+      cam.focusOn(() => at); glide(cam);
+      for (let i = 0; i < 300; i++) { at.x += 0.02; cam.step(16); }
+      const seen = new THREE.Vector3(at.x, 1.2, at.z).project(cam.camera);
+      expect(Math.abs(seen.x)).toBeLessThan(0.35);
+    });
+
+    it('dragging or the wheel gives the view back to the player', () => {
+      for (const use of [(cam: TownCamera) => cam.pan(30, 0), (cam: TownCamera) => cam.zoomBy(1.3)]) {
+        const cam = new TownCamera(1100, 860, def);
+        cam.focusOn(() => ({ x: 50, y: 0, z: 40, facing: 0 })); glide(cam); expect(cam.focused).toBeTrue();
+        use(cam); expect(cam.focused).toBeFalse(); glide(cam);
+        expect(cam.pitchDeg).toBeCloseTo(55, 3);
+      }
+    });
+  });
 });

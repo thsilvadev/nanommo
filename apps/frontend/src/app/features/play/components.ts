@@ -71,6 +71,7 @@ import { MapSpot, WorldPlayersComponent } from './world-map/world-players.compon
 import { WorldTilesComponent } from './world-map/world-tiles.component';
 import { TILE, clampZoom, maxZoom, zoomBand } from './world-map/world-zoom';
 import { NpcDialogueComponent } from './npc-dialogue/npc-dialogue.component';
+import { NpcSpeechStore } from './npc-dialogue/npc-speech.store';
 import { PlayersButtonComponent } from './players/players-button.component';
 import { PlayersPanelComponent } from './players/players-panel.component';
 import { QuestGuideStore } from '../../core/quest-guide.store';
@@ -289,6 +290,7 @@ export class MapBoard implements OnChanges, OnDestroy, AfterViewInit {
   }
   /** What each NPC wears over its head, and so what the map points at. */
   protected readonly guide = inject(QuestGuideStore);
+  protected readonly speech = inject(NpcSpeechStore);
   /** On the button that opens the map: a quest to take or to hand in waits in a town the player is not looking at. */
   readonly mapHasQuestNews = computed(() => {
     const c = this.character.character();

@@ -1,3 +1,16 @@
+### Conversa de frente com o NPC, cartão do mapa e paradas na arena — 2026-12-30
+
+Só frontend. Sem migration. **Sem push nem deploy.** Regras no SPEC, "NPC conversation box" e "Other players in the arena".
+
+- **Cartão do mapa-múndi:** os botões não recebiam o clique, que ia para o mapa atrás. O cartão herdava `pointer-events: none` da camada dos retratos.
+- **Câmera da conversa:** ao escolher um NPC ela vai para a frente dele, perto do chão, e volta sozinha para onde estava. Quem fica no meio (o seu personagem para bem na frente do NPC) some enquanto isso, assim como um obstáculo que tape o rosto. Arrastar ou usar a roda devolve a câmera.
+- **Caixa:** 20% menor com o texto, sem losangos, mais transparente, azul-noite com prata. Sem opções: um clique completa a fala, o seguinte fecha só a caixa, e a loja do painel continua aberta. O correio não fala mais.
+- **Arena:** a mesma pessoa só volta depois de uns 6 minutos (antes podia ser a seguinte); com pouca gente no mapa, passa menos gente. Quase metade para no caminho por 10 a 22 segundos, para coletar ou, menos vezes, sentar num banquinho.
+
+Imagem com dados de exemplo: `docs/superpowers/specs/mockups/2026-12-30-conversa-de-frente-e-paradas.jpg`.
+
+**Validação:** specs novas do cartão, da caixa, da câmera, da cena e das paradas; o teste do cartão falha sem a correção. Cena da cidade, arena e animação 237/237 em WebGL na placa de vídeo; mapa, loja e diálogo 181/187, com as 6 falhas antigas de `departureNeedsFood`. Compilação de produção sem erros e `validate-visual-effects` OK. Os 32 NPCs que falam, nas cinco cidades, foram vistos de frente em imagem; quem coleta e quem senta na arena também. **Falta:** ver no jogo.
+
 ### Arte do mapa-múndi redesenhada — 2026-12-30
 
 Frontend e ferramentas (`tools/map-art`). Sem migration. **Sem push nem deploy.** Regra no SPEC, "World map art".

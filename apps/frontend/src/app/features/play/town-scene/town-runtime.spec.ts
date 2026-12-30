@@ -537,6 +537,24 @@ describe('TownRuntime (real WebGL)', () => {
     await expectAsync(warmTownAssets('/assets/character/', '/data/appearance_catalog.json')).toBeResolved();
   });
 
+  it('talks face to face: the NPC in the middle of the picture, whoever stands between hidden, and everything back after', async () => {
+    const rt = await start([entry('hero')], 'hero');
+    const tick = (ms: number) => { for (let t = 0; t < ms; t += 16) (rt as any).tick(16); };
+    const before = rt.screenPositionOf('npc', 'uncle_phillip')!, spot = def.npcSpots['uncle_phillip'], facing = spot.facing * Math.PI / 180;
+    const hero = (rt as any).characters.get('hero');
+    hero.entry = { ...hero.entry, move: null }; spyOn(rt as any, 'inTheWay').and.callThrough();
+    rt.talkTo('uncle_phillip'); expect(rt.talking()).toBeTrue(); tick(2500);
+    const [x, y] = rt.screenPositionOf('npc', 'uncle_phillip')!;
+    expect(Math.abs(x - 320)).toBeLessThan(40); expect(y).toBeGreaterThan(80); expect(y).toBeLessThan(400);
+    expect((rt as any).inTheWay(spot.x + Math.sin(facing) * 1.6, spot.z + Math.cos(facing) * 1.6)).withContext('right in front, where one walks up to').toBeTrue();
+    expect((rt as any).inTheWay(spot.x - Math.sin(facing) * 2, spot.z - Math.cos(facing) * 2)).withContext('behind').toBeFalse();
+    expect((rt as any).inTheWay(spot.x, spot.z)).toBeFalse();
+    rt.talkTo(null); tick(2500);
+    expect(rt.talking()).toBeFalse(); expect(rt.screenPositionOf('npc', 'uncle_phillip')![0]).toBeCloseTo(before[0], 0);
+    expect((rt as any).inTheWay(spot.x + Math.sin(facing) * 1.6, spot.z + Math.cos(facing) * 1.6)).toBeFalse();
+    rt.talkTo('nobody'); expect(rt.talking()).toBeFalse();
+  });
+
   it('one blue selection ring at a time, for a player or an NPC', async () => {
     const rt = await start([entry('a'), entry('b')], null);
     const npcId = Object.keys(def.npcSpots)[0];

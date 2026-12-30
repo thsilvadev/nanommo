@@ -159,6 +159,7 @@ export class TownRuntime implements TownSceneRuntimeHandle {
   private readonly npcs = new Map<string, TownCharacter>();
   private readonly npcMarkers = new Map<string, THREE.Sprite>();
   private readonly npcMarkMaterials = new Map<NpcMark, THREE.SpriteMaterial>();
+  private talkId: string | null = null;
   private readonly npcPoses = new Map<string, TownPose>();
   /** NPCs that walk like players (William): posed each frame from positionAt with their own seed. */
   private readonly wanderers = new Set<string>();
@@ -168,7 +169,7 @@ export class TownRuntime implements TownSceneRuntimeHandle {
   private readonly raycaster = new THREE.Raycaster();
   private readonly frustum = new THREE.Frustum();
   /** World obstacles with their bounds, for the close-up camera to hide what stands in front of it. */
-  private obstacleBounds: Array<{ object: THREE.Object3D; box: THREE.Box3 }> | null = null;
+  private obstacleBounds: Array<{ object: THREE.Object3D; box: THREE.Box3; tall: boolean }> | null = null;
   private readonly cleanups: Array<() => void> = [];
   private readonly effects: TownEffect[] = [];
   private readonly groundPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
@@ -397,6 +398,25 @@ export class TownRuntime implements TownSceneRuntimeHandle {
 
   isActive(): boolean { return this.active && this.frame !== null; }
 
+  talkTo(npcId: string | null): void {
+    const npc = npcId ? this.npcs.get(npcId) : undefined;
+    this.talkId = npc ? npcId : null;
+    this.interiors.forceOpen((npc && this.init.def.npcSpots[npcId!]?.interior) || null);
+    this.cam.focusOn(npc ? () => {
+      const pose = this.npcPoses.get(npcId!) ?? positionAt(this.init.def, this.nav, npc.entry, this.init.now());
+      return { x: pose.x, y: pose.y ?? 0, z: pose.z, facing: pose.facing };
+    } : null);
+  }
+  talking(): boolean { return this.cam.focused; }
+
+  /** Between the camera and whoever is talking (your own character walks right up to them). */
+  private inTheWay(x: number, z: number): boolean {
+    if (!this.cam.facingSomebody) return false;
+    const { centre, camera: { position } } = this.cam, dx = position.x - centre.x, dz = position.z - centre.z, length = Math.hypot(dx, dz) || 1;
+    const along = ((x - centre.x) * dx + (z - centre.z) * dz) / length, aside = Math.abs((x - centre.x) * dz - (z - centre.z) * dx) / length;
+    return along > 0.4 && along < length + 1 && aside < 1.1;
+  }
+
   /** Blue ring under one player or NPC (null clears it). */
   setNpcMarks(marks: NpcMarks): void {
     for (const [id, marker] of this.npcMarkers) {
@@ -532,7 +552,7 @@ export class TownRuntime implements TownSceneRuntimeHandle {
   /** Resolves once every animal handed so far has its model, posed at the current clock (tests). */
   async faunaLoaded(): Promise<void> {
     await this.fauna.whenLoaded();
-    this.fauna.update(this.init.now(), 0, this.cam.target);
+    this.fauna.update(this.init.now(), 0, this.cam.centre);
   }
 
   /** What is drawn for an animal (tests). */
@@ -953,7 +973,7 @@ export class TownRuntime implements TownSceneRuntimeHandle {
     this.interiors.update(self ? { x: self[0], z: self[1] } : null, dtMs);
     // After the reveal: the close-up never hides a building that is open this frame.
     this.applyCloseUp();
-    const target = this.cam.target;
+    const target = this.cam.centre;
     const point = new THREE.Vector3();
     const lodOf = (pose: TownPose) => townLod(Math.hypot(pose.x - target.x, pose.z - target.z), this.frustum.containsPoint(point.set(pose.x, (pose.y ?? 0) + 1, pose.z)));
     const now = this.init.now();
@@ -966,6 +986,7 @@ export class TownRuntime implements TownSceneRuntimeHandle {
       character.object3d.visible = show;
       if (!show) continue;
       const pose = positionAt(this.init.def, this.nav, character.entry, now);
+      if (this.inTheWay(pose.x, pose.z)) { character.object3d.visible = false; continue; }
       const lod = lodOf(pose);
       character.update(pose, dtMs, lod, now, this.walkingByHand(character.entry.move, now));
       const worn = !!character.entry.statuses?.length && pose.state !== 'stairs';
@@ -981,6 +1002,7 @@ export class TownRuntime implements TownSceneRuntimeHandle {
       const pose = !standing ? positionAt(this.init.def, this.nav, npc.entry, now)
         : NPC_VISUALS[id]?.dances && npcDancing(now) ? { ...standing, state: 'dance' as const } : standing;
       npc.update(pose, dtMs, lodOf(pose), now);
+      if (id !== this.talkId && this.inTheWay(pose.x, pose.z)) npc.object3d.visible = false;
     }
     this.auras.update(bearers, now, camera, target);
     this.fauna.update(now, dtMs, target);
@@ -1003,7 +1025,7 @@ export class TownRuntime implements TownSceneRuntimeHandle {
         positions.set(id, { x: pose.x, z: pose.z });
       }
       const entries = [...this.characters.values()].map((c) => c.entry);
-      this.drawn = drawnCharacterIds(entries, this.selfId, positions, this.cam.target, this.drawCap, this.partyIds);
+      this.drawn = drawnCharacterIds(entries, this.selfId, positions, this.cam.centre, this.drawCap, this.partyIds);
     }
     this.drawnAt = at;
     return this.drawn;
@@ -1029,23 +1051,27 @@ export class TownRuntime implements TownSceneRuntimeHandle {
     // Speech bubbles keep one size on screen at every zoom (zooming out never makes them unreadable).
     const bubbleScale = this.cam.viewDistance / TOWN_CAMERA_MIN_DISTANCE;
     for (const character of this.characters.values()) { character.setPlateScale(plateScale); character.setBubbleScale(bubbleScale); }
-    for (const npc of this.npcs.values()) npc.setPlateScale(plateScale);
+    // Up close the box says who talks: their plate would hang half out of the picture.
+    for (const [id, npc] of this.npcs) npc.setPlateScale(id === this.talkId && this.cam.facingSomebody ? 1e-3 : plateScale);
     const closeUp = this.cam.pitchDeg < CLOSE_UP_PITCH_DEG;
     if (!closeUp && !this.obstacleBounds) return;
     this.obstacleBounds ??= this.world.group.children
+      .filter((o) => o.name.startsWith('obstacle:'))
       // Only tall kinds: a well, a bench or a flower bed never fills the frame, and hiding one made it blink out as you zoomed in.
-      .filter((o) => o.name.startsWith('obstacle:') && CLOSE_UP_HIDDEN_KINDS.has(o.name.slice('obstacle:'.length)))
-      .map((object) => ({ object, box: new THREE.Box3().setFromObject(object) }));
+      // In a conversation those too, when they cover the one who talks (the fountain, a post).
+      .map((object) => ({ object, box: new THREE.Box3().setFromObject(object), tall: CLOSE_UP_HIDDEN_KINDS.has(object.name.slice('obstacle:'.length)) }));
     const camera = this.cam.camera;
     const forward = camera.getWorldDirection(new THREE.Vector3());
     const focusDepth = this.cam.viewDistance - 0.6;
     const corner = new THREE.Vector3();
-    for (const { object, box } of this.obstacleBounds) {
+    const { centre } = this.cam, sight = this.cam.facingSomebody
+      ? [0.7, 1.6].map((up) => new THREE.Ray(camera.position.clone(), corner.set(centre.x, this.cam.floor + up, centre.z).sub(camera.position).normalize().clone())) : [];
+    for (const { object, box, tall } of this.obstacleBounds) {
       let hide = false;
       // A revealed building already dissolves its roof and front walls; hiding it would take its floor,
       // furniture and opaque back wall with it while you stand inside (its box is the whole 90 m tower).
       const building = object.userData['buildingId'] as string | undefined;
-      if (closeUp && !(building && this.interiors.isRevealed(building)) && (box.containsPoint(camera.position) || this.frustum.intersectsBox(box))) {
+      if (closeUp && (tall || sight.some((ray) => ray.intersectsBox(box))) && !(building && this.interiors.isRevealed(building)) && (box.containsPoint(camera.position) || this.frustum.intersectsBox(box))) {
         // Farthest corner along the view: in front of the characters if it is closer than they are.
         let far = -Infinity;
         for (let i = 0; i < 8; i++) {

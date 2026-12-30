@@ -56,6 +56,8 @@ export class TownSceneComponent implements OnInit, OnDestroy {
   readonly bottomInset = input(0);
   /** Player or NPC wearing the blue selection ring. */
   readonly selection = input<TownPick | null>(null);
+  /** NPC in conversation: the camera stands in front of them until it ends. */
+  readonly talkingTo = input('');
   readonly npcMarks = input<NpcMarks>({});
   @Output() readonly npcSelected = new EventEmitter<string>();
   /** A click that sends the character walking. */
@@ -124,6 +126,10 @@ export class TownSceneComponent implements OnInit, OnDestroy {
       const runtime = this.runtime();
       const selection = this.selection();
       runtime?.setSelection(selection);
+    });
+    effect(() => {
+      const npcId = this.talkingTo();
+      this.runtime()?.talkTo?.(npcId || null);
     });
     effect(() => {
       const runtime = this.runtime();
@@ -257,6 +263,8 @@ export class TownSceneComponent implements OnInit, OnDestroy {
     const runtime = this.runtime();
     const hit = runtime?.pick(x, y);
     if (!hit) {
+      // Up close the ground runs to the horizon: this click only ends the conversation.
+      if (runtime?.talking?.()) { this.groundClicked.emit(); return; }
       // Empty ground: walk there (the server snaps the point to somewhere reachable).
       // In Caelum a click on the wall top walks up there (`level`: the deck), through the stair.
       const point = runtime?.walkPoint(x, y);
@@ -283,6 +291,8 @@ export class TownSceneComponent implements OnInit, OnDestroy {
     }
     if (hit.kind === 'npc') {
       this.npcSelected.emit(hit.id);
+      // Still the same conversation, but the camera had been dragged away.
+      if (hit.id === this.talkingTo()) runtime!.talkTo?.(hit.id);
       this.walkToNpc(hit.id);
       return;
     }

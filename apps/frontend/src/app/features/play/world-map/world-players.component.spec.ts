@@ -52,6 +52,15 @@ describe('Players on the world map', () => {
     expect(calls).toEqual([['start', 'me']]);
   });
 
+  it('the card opened from a face takes the clicks on it, over a map that lets them through', () => {
+    look(2.2); dots().draw(now);
+    all('.face')[0].click(); fixture.detectChanges();
+    const button = all<HTMLButtonElement>('app-player-popover .whisper')[0], box = button.getBoundingClientRect();
+    expect(document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2)).toBe(button);
+    const card = all('app-player-popover section')[0].getBoundingClientRect();
+    expect(el.querySelector('app-player-popover')!.contains(document.elementFromPoint(card.left + 6, card.top + 6))).withContext('between the buttons').toBeTrue();
+  });
+
   it('a pin goes closer; on my map and on the destination it keeps under the marker', () => {
     const gone: string[] = []; fixture.componentInstance.approach.subscribe((id) => gone.push(id));
     fixture.componentRef.setInput('marked', ['a', 'b']);
