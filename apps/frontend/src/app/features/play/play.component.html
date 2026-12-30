@@ -3,19 +3,20 @@
   <header class="game-topbar">
     <div class="brand-logo"><img src="/assets/lords-transparent.png" alt="Lords"></div>
   <button *ngIf="patchNotes.currentVersion() as version" type="button" class="version-badge" [class.active]="is('/play/patch-notes')" (click)="go('/play/patch-notes')" [title]="localeService.t('Patch Notes')">Alpha v{{version}}</button>
-    <nav class="main-tabs" aria-label="Game navigation">
-      <button [class.active]="is('/play/grind')||is('/play')" (click)="go('/play/grind')">Play</button>
+    <nav class="main-tabs" [attr.aria-label]="localeService.t('Game navigation')">
+      <button [class.active]="is('/play/grind')||is('/play')" (click)="go('/play/grind')">{{ localeService.t('Play') }}</button>
       <button [class.active]="is('/play/gambits')" (click)="go('/play/gambits')">Gambits <img *ngIf="progression.hasGambitDiscoveries()" class="nav-notification-dot" src="/assets/ui/notification_dot.png" [alt]="localeService.t('New Gambit options')"></button>
       <button [class.active]="is('/play/battle-logs')"
-        (click)="go('/play/battle-logs')">Battle Logs</button>
+        (click)="go('/play/battle-logs')">{{ localeService.t('Battle Logs') }}</button>
+      <button [class.active]="is('/play/bestiary')" (click)="go('/play/bestiary')">{{ localeService.t('Bestiary') }}</button>
       <button class="soul-shop-tab" [class.active]="is('/play/soul-shop')" (click)="go('/play/soul-shop')">{{localeService.t('Soul Shop')}}</button>
-      <button [class.active]="is('/play/market')" (click)="go('/play/market')">Market</button>
-      <button class="tournament-tab" (click)="go('/tournament')">Tournament</button>
+      <button [class.active]="is('/play/market')" (click)="go('/play/market')">{{ localeService.t('Market') }}</button>
+      <button class="tournament-tab" (click)="go('/tournament')">{{ localeService.t('Tournament') }}</button>
     </nav>
     <div class="top-character" *ngIf="character.character() as c">
       <div class="avatar-mini">{{c.name.slice(0,1).toUpperCase()}}</div>
-      <div><strong><app-emblem-icon [emblem]="c.selectedEmblem" /> {{c.name}}</strong><small>Lv. {{c.level}}</small></div>
-      <div class="resource gold"><img src="/assets/ui/coin.svg" alt="Gold"> {{localeService.formatNumber(c.gold)}}</div>
+      <div><strong><app-emblem-icon [emblem]="c.selectedEmblem" /> {{c.name}}</strong><small>{{localeService.fill('Lv. {level}', {level: c.level})}}</small></div>
+      <div class="resource gold"><img src="/assets/ui/coin.svg" [alt]="localeService.t('Gold')"> {{localeService.formatNumber(c.gold)}}</div>
       <app-soul-token-pill class="resource soul-token" [balance]="c.soulTokens" />
     </div>
     <div class="top-actions">

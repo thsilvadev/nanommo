@@ -8,7 +8,7 @@ describe('LocaleService number formatting', () => {
   it('says in Portuguese that a numbered raider joined', () => {
     locale.locale.set('pt-BR');
     expect(locale.journalText('Dire Wolf 2 joins the fight!')).toBe('Dire Wolf 2 entrou na luta!');
-    expect(locale.journalText('A Bandit joins the Bandit!')).toBe('A Bandit joins the Bandit!');
+    expect(locale.journalText('A Bandit joins the Bandit!')).toBe('Bandit se juntou a Bandit!');
     locale.locale.set('en-US');
     expect(locale.journalText('Dire Wolf 2 joins the fight!')).toBe('Dire Wolf 2 joins the fight!');
   });

@@ -38,7 +38,7 @@ const ATTRIBUTES = [
           <button type="button" class="apply" [disabled]="saving() || !hasDraft() || actions.busy('attributes', {})" (click)="apply()">{{ locale.t(saving() ? 'Applying…' : 'Apply') }}</button>
           <app-action-state [state]="actions.attributes()" [detail]="queued()" [text]="true" />
         </div>
-        @if (error()) { <p class="error" role="alert">{{ error() }}</p> }
+        @if (error()) { <p class="error" role="alert">{{locale.t(error())}}</p> }
       </section>
       <section>
         <h3>{{ locale.t('Stats') }}</h3>

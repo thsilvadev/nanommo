@@ -4,6 +4,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { BattleStore, InventoryStore } from '../../core/game.store';
 import { VendorStore } from '../../core/vendor.store';
+import { LocaleService } from '../../core/locale.service';
 import { CatalogService } from '../../core/catalog.service';
 import { InventoryGrid } from './components';
 
@@ -22,6 +23,7 @@ describe('Refined equipment floating tooltip presentation', () => {
         { provide: VendorStore, useValue: { selectedNpcId: signal(''), isStaged: () => false, settledTown: () => false } },
       ],
     });
+    TestBed.inject(LocaleService).setLocale('en-US');
     TestBed.inject(CatalogService).items.set([{ id: 'equip_body_phys_t2', name: 'Armor', type: 'equipment', tier: 4, slot: 'body', fixedStats: { def: 4 } }] as any);
     const fixture = TestBed.createComponent(InventoryGrid);
     fixture.detectChanges();

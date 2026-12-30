@@ -45,7 +45,7 @@
     <p>{{localeService.t('Type DELETE to confirm.')}}</p>
     <input [value]="deleteConfirm()" (input)="deleteConfirm.set($any($event.target).value)" autocomplete="off"
       spellcheck="false" [attr.aria-label]="localeService.t('Type DELETE to confirm.')" [disabled]="deleting()" />
-    <div class="modal-error" *ngIf="deleteAccountError()">{{deleteAccountError()}}</div>
+    <div class="modal-error" *ngIf="deleteAccountError()">{{localeService.t(deleteAccountError())}}</div>
     <div class="modal-actions"><button class="cancel" [disabled]="deleting()" (click)="cancelDeleteAccount()">{{localeService.t('Cancel')}}</button><button
         class="danger" [disabled]="deleting() || deleteConfirm()!=='DELETE'" (click)="confirmDeleteAccount()">{{localeService.t('Delete account')}}</button>
     </div>

@@ -85,7 +85,7 @@ async function run() {
   const explanation = await forest.service.advanceOffer(forestCharacter.id, forestQuestId, 'ask_tears');
   assert.strictEqual(explanation.nodeId, 'explanation');
   assert.strictEqual(explanation.accepted, false);
-  assert.strictEqual(explanation.npcText.locales['pt-BR'], 'Tu! Tu vai ajudar. Nossos rangers estão na floresta, livrando os sagrados Treants de seu sofrimento. Livra o sofrimento deles! Traga-me 5 lágrimas de ancião da floresta. Lágrima de ancião vai trazer peso e dor pro inimigo. Floresta vai ficar de pé. Lágrima pesa. Poupe fôlego para carregá-las. Vai! Apague o sofrimento dos ancestrais!');
+  assert.strictEqual(explanation.npcText.locales['pt-BR'], 'Tu! Tu vai ajudar. Nossos patrulheiros estão na floresta, livrando os sagrados Treants de seu sofrimento. Livra o sofrimento deles! Traga-me 5 lágrimas de ancião da floresta. Lágrima de ancião vai trazer peso e dor pro inimigo. Floresta vai ficar de pé. Lágrima pesa. Poupe fôlego para carregá-las. Vai! Apague o sofrimento dos ancestrais!');
   assert.strictEqual(forest.instanceRows.length, 0, 'Question/explanation path must not accept automatically');
 
   const forestInstanceResult = await forest.service.advanceOffer(forestCharacter.id, forestQuestId, 'accept_after_explanation');

@@ -24,18 +24,20 @@ export class BattleLogsComponent {
   async load(){this.loading.set(true);this.error.set(null);try{this.battles.set(await this.api.get<BattleHistoryEntry[]>('/battles/history').toPromise()??[]);}catch{this.error.set('Unable to load battle logs.');}finally{this.loading.set(false);}}
   async openBattle(battle:BattleHistoryEntry){this.selected.set(null);this.detailError.set(null);this.detailLoading.set(true);try{this.selected.set(await this.api.get<BattleLogDetail>('/battles/'+battle.id).toPromise()??null);}catch{this.detailError.set('Unable to load this battle log.');}finally{this.detailLoading.set(false);}}
   close(){this.selected.set(null);this.detailError.set(null);}
-  formatDate(value:string){return new Date(value).toLocaleString([], {dateStyle:'medium',timeStyle:'short'});}
+  formatDate(value:string){return new Date(value).toLocaleString(this.locale.locale(), {dateStyle:'medium',timeStyle:'short'});}
   formatDuration(start:string,end:string){const seconds=Math.max(0,Math.round((Date.parse(end)-Date.parse(start))/1000));return seconds<60?seconds+'s':Math.floor(seconds/60)+'m '+seconds%60+'s';}
   /** A fight that ended with the monsters gone is neither a victory nor a defeat. */
   resultLabel(battle:BattleHistoryEntry){return battle.cancellationReason==='flee'?'FLED':battle.escaped&&battle.outcome==='win'?this.locale.t('GOT AWAY'):battle.outcome==='win'?'VICTORY':'DEFEAT';}
-  enemies(battle:BattleHistoryEntry){return battle.raidMonsterName?`${battle.monsterName}, ${battle.raidMonsterName}`:battle.monsterName;}
+  /** The server writes the names in English. */
+  localName(name:string){return this.catalog.localName(name);}
+  enemies(battle:BattleHistoryEntry){return [battle.monsterName,battle.raidMonsterName].filter(Boolean).map(name=>this.localName(name!)).join(', ');}
   displayEvents(battle:BattleLogDetail){return (battle.log?.events??[]).filter(visibleBattleEvent);}
   eventText(event:any){
     const log:any=this.selected()?.log;
     const player=String(log?.header?.characterSnapshot?.characterName??this.character.character()?.name??'Character');
-    const names={character:player,monster:String(this.selected()?.monsterName??'Enemy'),raid:this.selected()?.raidMonsterName};
+    const names={character:player,monster:this.localName(String(this.selected()?.monsterName??this.locale.t('Enemy'))),raid:this.selected()?.raidMonsterName&&this.localName(this.selected()!.raidMonsterName!)};
     // Party battles name every actor themselves (allies, numbered foes).
-    const nameOf=(name:string|undefined,servantOf:string|undefined,side:string,id:string|undefined)=>name!==undefined?(servantOf!==undefined?servantName(name,servantOf,this.locale):name)
+    const nameOf=(name:string|undefined,servantOf:string|undefined,side:string,id:string|undefined)=>name!==undefined?(servantOf!==undefined?servantName(this.localName(name),servantOf,this.locale):this.localName(name))
       :battleSideName(side,{...names,servant:servantLabel(log?.events,id,()=>player,this.catalog,this.locale)});
     const actor=nameOf(event.actorName,event.actorServantOf,event.actor,event.actorId), target=nameOf(event.targetName,event.targetServantOf,event.target,event.targetIds?.[0]);
     return battleEventText(event,actor,target,

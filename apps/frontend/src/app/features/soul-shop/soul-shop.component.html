@@ -56,7 +56,7 @@
     <div class="stylist-options"><label>{{locale.t('Hairstyle')}}<select [value]="hair()" (change)="hair.set(+$any($event.target).value)"><option *ngFor="let option of options('hair'); let i=index" [value]="i">{{locale.localized(option,'name',option.id)}}</option></select></label><label>{{locale.t('Hair colour')}}<select [value]="hairColor()" (change)="hairColor.set(+$any($event.target).value)"><option *ngFor="let option of options('hairColor'); let i=index" [value]="i">{{locale.localized(option,'name',option.id)}}</option></select></label></div>
   </div>
   <p *ngIf="p==='inventory'||p==='warehouse'||p==='gambit'">{{locale.t('After purchase')}}: {{current()}} → {{current() + (p==='gambit'?1:5)}} / {{maximum()}}</p>
-  <p class="error" *ngIf="error()" role="alert">{{error()}}</p><p *ngIf="(character.character()?.soulTokens ?? 0) < cost()" class="error">{{locale.t('Not enough Soul Tokens.')}}</p>
+  <p class="error" *ngIf="error()" role="alert">{{locale.t(error())}}</p><p *ngIf="(character.character()?.soulTokens ?? 0) < cost()" class="error">{{locale.t('Not enough Soul Tokens.')}}</p>
   <footer><button class="ghost" (click)="close()" [disabled]="busy()">{{locale.t('Cancel')}}</button><button class="confirm" (click)="confirm()" [disabled]="busy()||!valid()">{{busy()?locale.t('Working...'):locale.t('Confirm purchase')}} · <span class="nowrap">{{price(p)}}</span></button></footer>
 </section></div>
 <app-pix-donation-dialog *ngIf="donating() && donation() as d" [packages]="d.packages" (closed)="donating.set(false)" />

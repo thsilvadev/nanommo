@@ -1,5 +1,6 @@
 import { Injectable, signal } from '@angular/core';
 import { ELEMENT_NAMES_PT } from './element-names';
+import { SCREEN_PT, SENTENCES_PT, SERVER_PT, type LocalName } from './translations-pt';
 
 export type GameLocale = 'pt-BR' | 'en-US';
 
@@ -175,7 +176,7 @@ const TRANSLATIONS: Record<GameLocale, Record<string, string>> = {
     "Game guide": "Guia",
     "Revisit the first trip": "Rever primeira viagem",
     "Open the map to leave town.": "Abra o mapa para sair da cidade.",
-    "Choose Green Grounds 0 for your first hunt.": "Escolha Green Grounds 0 para sua primeira caçada.",
+    "Choose Green Grounds 0 for your first hunt.": "Escolha Campos Verdes 0 para sua primeira caçada.",
     "Skip": "Pular",
     "You got hungry and stopped hunting. Eat something from your bag. One wheat makes one bread in the city kitchen.": "Você ficou com fome e parou de caçar. Coma algo da mochila. Com um trigo você faz um pão na cozinha da cidade.",
     "Your potions are running out. Sell monster parts in the city and buy more.": "Suas poções estão acabando. Venda partes de monstro na cidade e compre mais.",
@@ -196,9 +197,9 @@ const TRANSLATIONS: Record<GameLocale, Record<string, string>> = {
     "Saved town": "Cidade salva",
     "Defeated · −{xp} XP · Returned to {town}": "Derrota · −{xp} XP · Retorno a {town}",
     "Uses eligible food from your inventory when it finishes digesting.": "Usa comida disponível no inventário quando a digestão termina.",
-    "Auto Feed is locked": "O Auto Feed está travado",
-    "To unlock it, cook your first food. Talk to Uncle Phillip in Sierra Village: one wheat makes one bread.": "Para destravar, cozinhe sua primeira comida. Fale com o Tio Phillip, em Sierra Village: um trigo vira um pão.",
-    "Point at a monster's portrait during a battle to see its stats and drops.": "Durante a batalha, passe o mouse no retrato do monstro para ver os atributos e os drops dele.",
+    "Auto Feed is locked": "A Alimentação automática está travada",
+    "To unlock it, cook your first food. Talk to Uncle Phillip in Sierra Village: one wheat makes one bread.": "Para destravar, cozinhe sua primeira comida. Fale com o Tio Phillip, na Vila Sierra: um trigo vira um pão.",
+    "Point at a monster's portrait during a battle to see its stats and drops. The ones you defeat go to the Bestiary.": "Durante a batalha, passe o mouse no retrato do monstro para ver os atributos e os drops dele. Os que você derrota vão para o Bestiário.",
     "Equipment and the attribute draw": "Equipamento e sorteio de atributos",
     "How your tournament fighter is built": "Como funciona o seu lutador",
     "A clone at level 99": "Um clone no nível 99",
@@ -389,7 +390,7 @@ const TRANSLATIONS: Record<GameLocale, Record<string, string>> = {
     'This essence does not fit that gear.': 'Essa essência não serve nesse equipamento.',
     'That gear cannot hold any more essences.': 'Não cabe mais nenhuma essência nesse equipamento.',
     'That gear already holds this essence.': 'Esse equipamento já tem essa essência.',
-    'Only Dona Zefa, in Kwaiouá Taba, can pull an essence out.': 'Só a Dona Zefa, em Kwaiouá Taba, tira uma essência.',
+    'Only Dona Zefa, in Kwaiouá Taba, can pull an essence out.': 'Só a Dona Zefa, na Taba Kwaiouá, tira uma essência.',
     'That gear holds no essence.': 'Esse equipamento não tem nenhuma essência.',
     'Choose which essence will be destroyed.': 'Escolha qual essência vai ser destruída.',
     'You do not have enough gold.': 'Você não tem ouro suficiente.',
@@ -741,18 +742,13 @@ const TRANSLATIONS: Record<GameLocale, Record<string, string>> = {
     'gambit.attack':'attack', 'A word for the road':'A word for the road', 'You can cook:':'You can cook:', 'You can forge:':'You can forge:', 'You can brew:':'You can brew:', 'Roughly one resource per {time} in an empty 25-sized map. The bigger and more crowded the map, the longer it takes.':'Roughly one resource per {time} in an empty 25-sized map. The bigger and more crowded the map, the longer it takes.', 'Traveler’s tip':'Traveler’s tip',"PARTY_LEADER_REQUIRED":"Only the leader can do this.", "INVITE_ALREADY_PENDING":"You already have a pending invitation for this character.", "ALREADY_PARTY_LEADER":"You are already the leader.", "MEMBER_LEAVING":"This member is leaving the group.", "PARTY_ACTIVITY_IN_PROGRESS":"Wait for the group trip or teleport to finish.", "Make leader":"Make leader", "{name} invites you to a group.":"{name} invites you to a group.", "PARTY_SAME_MAP_REQUIRED":"Both characters must be on the same map.", "CANDIDATE_ALREADY_IN_PARTY":"This character already belongs to a group.", "CANNOT_INVITE_SELF":"Choose another character to invite.", "PARTY_BUSY":"Wait for the current battle to finish.", "QUEST_REWARD_NO_SPACE":"Free up space to receive your reward.", "INVITE_EXPIRED":"This invitation has expired.", "INVALID_PARTY_ORDER":"Group membership changed. Try ordering again.", "AUTO_PARTY_UNAVAILABLE":"AutoParty is unavailable.", "APPEARANCE_REQUIRED":"Finish creating your character appearance first.", "INVALID_SAVEPOINT":"Save a town before teleporting.", "USE_PARTY_TELEPORT":"The leader must start the group teleport.", "equip":"Equip item", "unequip":"Unequip item", "use_item":"Use item", "essence_socket":"Use essence", "gambit_update":"Update gambit", "gambit_activate":"Activate gambit", "attributes":"Update attributes"}
 };
 
-/** Server sentences that carry a number. */
-const NUMBERED_SENTENCES: Array<[RegExp, (n: string) => string]> = [
-  [/^You need (\d+) STR to wear this\.$/, n => `Você precisa de ${n} de FOR para usar isto.`],
-  [/^You can drink this from level (\d+)\.$/, n => `Você só pode beber isto a partir do nível ${n}.`],
-  [/^Character level \d+ is below requirement (\d+)$/, n => `Você só pode usar isto a partir do nível ${n}.`],
-  [/^Free (\d+) more bag slots? first\. Heavy gear goes to your bag when attributes reset\.$/,
-    n => `Libere mais ${n} ${n === '1' ? 'espaço' : 'espaços'} na mochila. O equipamento pesado vai para lá quando os atributos são resetados.`],
-];
-
 @Injectable({ providedIn: 'root' })
 export class LocaleService {
   readonly locale = signal<GameLocale>(this.readSavedLocale());
+
+  /** The server writes names in English inside its sentences; the catalogues know each one's name here. */
+  private localName: LocalName = english => english;
+  bindNames(localName: LocalName): void { this.localName = localName; }
 
   private readSavedLocale(): GameLocale {
     try { return localStorage.getItem('nanommo.locale') === 'pt-BR' ? 'pt-BR' : 'en-US'; }
@@ -767,6 +763,9 @@ export class LocaleService {
   /** Locale-aware integer formatting (pt-BR "61.500", en-US "61,500"). */
   formatNumber(n: number): string { return new Intl.NumberFormat(this.locale()).format(n); }
 
+  /** A number already written with a point, as this language writes it ("4.2%" -> "4,2%"). */
+  decimal(value: string): string { return this.locale() === 'pt-BR' ? value.replace('.', ',') : value; }
+
   formatMoneyBRL(cents: number): string {
     return new Intl.NumberFormat(this.locale(), { style: 'currency', currency: 'BRL' }).format(cents / 100);
   }
@@ -776,29 +775,24 @@ export class LocaleService {
     const exact = TRANSLATIONS[this.locale()]?.[text];
     if (exact !== undefined) return exact;
     if (this.locale() !== 'pt-BR') return text;
-    for (const [pattern, translate] of NUMBERED_SENTENCES) {
+    const fixed = SCREEN_PT[text] ?? SERVER_PT[text];
+    if (fixed !== undefined) return fixed;
+    for (const [pattern, translate] of SENTENCES_PT) {
       const match = pattern.exec(text);
-      if (match) return translate(match[1]);
+      if (match) return translate(match, this.localName);
     }
     return text;
   }
 
+  /** `t()` of a sentence with `{slots}`, filled in. */
+  fill(text: string, values: Record<string, string | number | null | undefined>): string {
+    return this.t(text).replace(/\{(\w+)\}/g, (slot, key) => (key in values ? String(values[key] ?? '') : slot));
+  }
+
   journalText(message: string): string {
-    const gotAway = /^(.+) got away\.$/.exec(message);
-    if (gotAway && this.locale() === 'pt-BR') return `${gotAway[1]} escapou.`;
-    const stole = /^You stole (.+)\.$/.exec(message);
-    if (stole && this.locale() === 'pt-BR') return `Você roubou ${stole[1]}.`;
-    if (this.locale() === 'pt-BR' && message === 'You are held by roots: there is no way to flee until they let go.') return 'As raízes estão te prendendo: não dá para fugir até elas soltarem.';
-    const held = /^(.+) is held by roots: the party cannot flee until they let go\.$/.exec(message);
-    if (held && this.locale() === 'pt-BR') return `As raízes estão prendendo ${held[1]}: o grupo não consegue fugir até elas soltarem.`;
-    const joined = /^(.+) joins the fight!$/.exec(message);
-    if (joined && this.locale() === 'pt-BR') return `${joined[1]} entrou na luta!`;
     const splitPrefix = 'Inventory split failed: ';
-    if (this.locale() === 'en-US' || !message.startsWith(splitPrefix)) return message;
-    const reason = message.slice(splitPrefix.length);
-    const range = reason.match(/^Split quantity must be between 1 and (\d+)$/);
-    return 'Não foi possível separar a pilha. ' +
-      (range ? `Escolha uma quantidade entre 1 e ${range[1]}.` : this.t(reason));
+    if (this.locale() === 'en-US' || !message.startsWith(splitPrefix)) return this.t(message);
+    return 'Não foi possível separar a pilha. ' + this.t(message.slice(splitPrefix.length));
   }
 
   localized(record: any, field: string, fallback?: string): string {

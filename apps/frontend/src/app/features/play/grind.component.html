@@ -5,19 +5,19 @@
   <div class="gambit-layer">
   <div class="active-gambit" [class.over-cards]="board()?.viewMode() === 'arena'">
     <select #gambitSelect
-      title="Active Gambit"
+      [title]="locale.t('Active Gambit')"
       [ngModel]="activeGambitId()"
       [disabled]="loading() || !gambits().length || actions.busy('gambit_activate',{})"
       (ngModelChange)="selectGambit($event, gambitSelect)"
-      aria-label="Active Gambit">
-      <option value="" disabled>Select Gambit</option>
-      <option *ngFor="let gambit of gambits()" [value]="gambit.id">{{gambit.title || ('Gambit ' + (gambit.slotIndex + 1))}}</option>
+      [attr.aria-label]="locale.t('Active Gambit')">
+      <option value="" disabled>{{ locale.t('Select Gambit') }}</option>
+      <option *ngFor="let gambit of gambits()" [value]="gambit.id">{{gambit.title==='Default Gambit' ? locale.t(gambit.title) : gambit.title || ('Gambit ' + (gambit.slotIndex + 1))}}</option>
     </select>
     <button type="button" class="edit-gambit" [disabled]="!activeGambitId()" (click)="editGambit()" [title]="locale.t('Edit this gambit')" [attr.aria-label]="locale.t('Edit this gambit')">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 21 1.2-5.2L15.8 4.2a2 2 0 0 1 2.8 0l1.2 1.2a2 2 0 0 1 0 2.8L8.2 19.8z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="m13.5 6.5 4 4" stroke="currentColor" stroke-width="2"/></svg>
     </button>
     <app-action-state [state]="activating()" [detail]="activatingName()" />
-    <small *ngIf="error()">{{error()}}</small>
+    <small *ngIf="error()">{{locale.t(error())}}</small>
   </div>
   </div>
   <div class="grind-controls">
@@ -44,7 +44,7 @@
     </div>
     @if (board()?.viewMode() === 'arena') { <app-arena-camera-selector class="camera" /> }
     <small *ngIf="!canControlStance()" class="stance-owner">{{locale.t('The party leader controls your stance and travel.')}}</small>
-    <small *ngIf="stanceError()" class="stance-error" role="alert">{{stanceError()}}</small>
+    <small *ngIf="stanceError()" class="stance-error" role="alert">{{locale.t(stanceError())}}</small>
   </div>
   <app-idle-chat [class.arena-chat]="chatInset() > 0" [class.over-map]="chatInset() > 0 && board()?.viewMode() === 'map'" [style.--chat-height.px]="chatInset() || null" [collapsible]="chatInset() > 0" [open]="chatOpen()" (openChange)="setChatOpen($event)" />
 </div>

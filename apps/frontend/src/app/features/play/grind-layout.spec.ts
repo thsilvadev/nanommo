@@ -36,7 +36,7 @@ function setup(narrow = false, currentMapId = 'field') {
     { provide: InventoryStore, useValue: { items: signal([]), equipment: signal([]), draggedItemId: signal(null) } },
     { provide: PartyStore, useValue: { party: signal(null), battle: signal(null), loaded: signal(true) } },
     { provide: TownStore, useValue: { isTown: () => false, selectedCharacter: signal(null) } },
-    { provide: VendorStore, useValue: { selectedNpcId: signal(''), availableQuestNotifications: signal([]) } },
+    { provide: VendorStore, useValue: { selectedNpcId: signal(''), talks: signal(0), availableQuestNotifications: signal([]) } },
     { provide: QuestGuideStore, useValue: { marks: signal({}), active: signal([]), offered: signal([]), firstWeapon: signal(null) } },
     { provide: GmTeleportStore, useValue: { enabled: signal(false), forCharacter: () => {} } },
     { provide: GameSocketService, useValue: { on: () => EMPTY, onConnectionState: () => EMPTY, emit: () => {}, connect: () => {} } },

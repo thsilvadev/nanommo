@@ -18,7 +18,7 @@ interface Rankings { teams: { season: TeamRank[]; allTime: TeamRank[] }; players
       <button type="button" role="tab" [attr.aria-selected]="view === 'teams'" (click)="view = 'teams'">{{locale.t('Teams')}}</button>
       <button type="button" role="tab" [attr.aria-selected]="view === 'players'" (click)="view = 'players'">{{locale.t('Players')}}</button>
     </div>
-    <p class="error" *ngIf="error" role="alert">{{error}}</p>
+    <p class="error" *ngIf="error" role="alert">{{locale.t(error)}}</p>
     @if (data; as rankings) {
       <div class="boards">
         @for (board of boards; track board.key) {

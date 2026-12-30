@@ -31,7 +31,7 @@ function battle(raider?: any, self = hero): any {
 }
 
 describe('a raid in the solo panels', () => {
-  const catalog: any = { monster: (id: string) => [bandit, wolf].find((m) => m.id === id) ?? null, statusEffect: () => null, statusEffects: () => [], skills: () => [], item: () => null, items: () => [], itemName: (id: string) => id, itemIcon: () => '', maps: () => [], monsters: () => [bandit, wolf] };
+  const catalog: any = { monster: (id: string) => [bandit, wolf].find((m) => m.id === id) ?? null, localName: (name: string) => name, statusEffect: () => null, statusEffects: () => [], skills: () => [], item: () => null, items: () => [], itemName: (id: string) => id, itemIcon: () => '', maps: () => [], monsters: () => [bandit, wolf] };
   const now = signal(START);
   function panel(entry: any) {
     const character: any = { id: 'c', name: 'Hero', status: 'grinding', currentMapId: 'map', level: 10, lastGrindStance: 'hunting', diet: [] };
@@ -53,7 +53,7 @@ describe('a raid in the solo panels', () => {
     now.set(START + 10_000);
     const { fixture, el } = panel(entry);
     const row = el.querySelector('.raider')!;
-    expect(row.querySelector('.raider-name strong')?.textContent).toBe('Dire Wolf Lv.9');
+    expect(row.querySelector('.raider-name strong')?.textContent).toBe('Dire Wolf Lv. 9');
     const at = entry.log.events.filter((e: any) => e.tick <= 20).at(-1).hpRemaining;
     expect(row.querySelector('.raider-name b')?.textContent).toBe(`${at.raid} / 300`);
     expect(el.querySelector('.foe strong')?.textContent).toContain('Bandit');

@@ -17,7 +17,12 @@
         "future_quests"
       ],
       "description": "A glossy glob of resilient slime, useful to traders and alchemists.",
-      "marketBasePrice": 90
+      "marketBasePrice": 90,
+      "locales": {
+        "pt-BR": {
+          "name": "Gel de Slime"
+        }
+      }
     },
     {
       "id": "part_slime_rare",
@@ -35,7 +40,12 @@
         "future_crafting",
         "future_quests"
       ],
-      "description": "A pristine, densely condensed slime core that retains unusual vitality."
+      "description": "A pristine, densely condensed slime core that retains unusual vitality.",
+      "locales": {
+        "pt-BR": {
+          "name": "Núcleo Puro de Slime"
+        }
+      }
     },
     {
       "id": "part_fieldbat_common",
@@ -54,7 +64,12 @@
         "future_quests"
       ],
       "description": "A leathery bat wing with a thin membrane and sturdy supporting bones.",
-      "marketBasePrice": 110
+      "marketBasePrice": 110,
+      "locales": {
+        "pt-BR": {
+          "name": "Asa de Morcego"
+        }
+      }
     },
     {
       "id": "part_fieldbat_rare",
@@ -72,7 +87,12 @@
         "future_crafting",
         "future_quests"
       ],
-      "description": "A delicate sonar membrane prized for its unusual sensitivity to vibration."
+      "description": "A delicate sonar membrane prized for its unusual sensitivity to vibration.",
+      "locales": {
+        "pt-BR": {
+          "name": "Membrana Sonar"
+        }
+      }
     },
     {
       "id": "part_thornsprout_common",
@@ -91,7 +111,12 @@
         "future_quests"
       ],
       "description": "A thorn-covered strip of bark with sharp natural barbs.",
-      "marketBasePrice": 385
+      "marketBasePrice": 385,
+      "locales": {
+        "pt-BR": {
+          "name": "Casca Espinhosa"
+        }
+      }
     },
     {
       "id": "part_thornsprout_rare",
@@ -109,7 +134,12 @@
         "future_crafting",
         "future_quests"
       ],
-      "description": "A living piece of verdant heartwood threaded with persistent green energy."
+      "description": "A living piece of verdant heartwood threaded with persistent green energy.",
+      "locales": {
+        "pt-BR": {
+          "name": "Cerne Verdejante"
+        }
+      }
     },
     {
       "id": "part_mudcrawler_common",
@@ -128,7 +158,12 @@
         "future_quests"
       ],
       "description": "A mud-coated carapace plate, toughened by life in wet terrain.",
-      "marketBasePrice": 410
+      "marketBasePrice": 410,
+      "locales": {
+        "pt-BR": {
+          "name": "Carapaça de Lama"
+        }
+      }
     },
     {
       "id": "part_mudcrawler_rare",
@@ -146,7 +181,12 @@
         "future_crafting",
         "future_quests"
       ],
-      "description": "A sealed, ever-wet sac that holds the creature’s dense muddy essence."
+      "description": "A sealed, ever-wet sac that holds the creature’s dense muddy essence.",
+      "locales": {
+        "pt-BR": {
+          "name": "Bolsa Sempre Úmida"
+        }
+      }
     },
     {
       "id": "part_direwolf_common",
@@ -165,7 +205,12 @@
         "future_quests"
       ],
       "description": "A sharp wolf fang, still sturdy enough to be worked into a weapon or charm.",
-      "marketBasePrice": 470
+      "marketBasePrice": 470,
+      "locales": {
+        "pt-BR": {
+          "name": "Presa de Lobo"
+        }
+      }
     },
     {
       "id": "part_direwolf_rare",
@@ -183,7 +228,12 @@
         "future_crafting",
         "future_quests"
       ],
-      "description": "A curved claw bearing the strength and ferocity of an alpha predator."
+      "description": "A curved claw bearing the strength and ferocity of an alpha predator.",
+      "locales": {
+        "pt-BR": {
+          "name": "Garra do Alfa"
+        }
+      }
     },
     {
       "id": "part_sandscorpion_common",
@@ -202,7 +252,12 @@
         "future_quests"
       ],
       "description": "A heavy scorpion claw with a hard, ridged shell.",
-      "marketBasePrice": 520
+      "marketBasePrice": 520,
+      "locales": {
+        "pt-BR": {
+          "name": "Garra de Escorpião"
+        }
+      }
     },
     {
       "id": "part_sandscorpion_rare",
@@ -220,7 +275,12 @@
         "future_crafting",
         "future_quests"
       ],
-      "description": "A venom sac containing concentrated toxin from a desert hunter."
+      "description": "A venom sac containing concentrated toxin from a desert hunter.",
+      "locales": {
+        "pt-BR": {
+          "name": "Bolsa de Veneno"
+        }
+      }
     },
     {
       "id": "part_duneraider_common",
@@ -245,7 +305,7 @@
           "description": "A worn tool recovered from an outlaw."
         },
         "pt-BR": {
-          "name": "Lâmina quebrada do saqueador",
+          "name": "Lâmina Quebrada do Saqueador",
           "description": "Uma ferramenta desgastada recuperada de um fora da lei."
         }
       },
@@ -267,7 +327,12 @@
         "future_crafting",
         "future_quests"
       ],
-      "description": "A raider’s signet that marks rank among the desert bands."
+      "description": "A raider’s signet that marks rank among the desert bands.",
+      "locales": {
+        "pt-BR": {
+          "name": "Sinete do Saqueador"
+        }
+      }
     },
     {
       "id": "part_cindergolem_common",
@@ -286,7 +351,12 @@
         "future_quests"
       ],
       "description": "A fragment of the golem’s core, warm with residual heat.",
-      "marketBasePrice": 785
+      "marketBasePrice": 785,
+      "locales": {
+        "pt-BR": {
+          "name": "Lasca do Núcleo de Golem"
+        }
+      }
     },
     {
       "id": "part_cindergolem_rare",
@@ -304,7 +374,12 @@
         "future_crafting",
         "future_quests"
       ],
-      "description": "A molten heart that glows with the lingering fire of a Cinder Golem."
+      "description": "A molten heart that glows with the lingering fire of a Cinder Golem.",
+      "locales": {
+        "pt-BR": {
+          "name": "Coração Derretido"
+        }
+      }
     },
     {
       "id": "part_venomviper_common",
@@ -323,7 +398,12 @@
         "future_quests"
       ],
       "description": "A sharp viper fang coated with traces of venom.",
-      "marketBasePrice": 650
+      "marketBasePrice": 650,
+      "locales": {
+        "pt-BR": {
+          "name": "Presa de Víbora"
+        }
+      }
     },
     {
       "id": "part_venomviper_rare",
@@ -341,7 +421,12 @@
         "future_crafting",
         "future_quests"
       ],
-      "description": "A rare gland built around twin fangs, rich in concentrated venom."
+      "description": "A rare gland built around twin fangs, rich in concentrated venom.",
+      "locales": {
+        "pt-BR": {
+          "name": "Glândula de Presas Gêmeas"
+        }
+      }
     },
     {
       "id": "part_mirageStalker_common",
@@ -360,7 +445,12 @@
         "future_quests"
       ],
       "description": "A tough strip of hide that shimmers faintly in the light.",
-      "marketBasePrice": 3305
+      "marketBasePrice": 3305,
+      "locales": {
+        "pt-BR": {
+          "name": "Couro de Espreitador"
+        }
+      }
     },
     {
       "id": "part_mirageStalker_rare",
@@ -378,7 +468,12 @@
         "future_crafting",
         "future_quests"
       ],
-      "description": "A mirage stalker pelt that seems to distort the air around its fibers."
+      "description": "A mirage stalker pelt that seems to distort the air around its fibers.",
+      "locales": {
+        "pt-BR": {
+          "name": "Pele de Miragem"
+        }
+      }
     },
     {
       "id": "part_brokensentinel_common",
@@ -397,7 +492,12 @@
         "future_quests"
       ],
       "description": "A rune fragment recovered from an ancient sentinel.",
-      "marketBasePrice": 3560
+      "marketBasePrice": 3560,
+      "locales": {
+        "pt-BR": {
+          "name": "Runa de Sentinela"
+        }
+      }
     },
     {
       "id": "part_brokensentinel_rare",
@@ -415,7 +515,12 @@
         "future_crafting",
         "future_quests"
       ],
-      "description": "An intact rune core that still holds a sentinel’s old enchantment."
+      "description": "An intact rune core that still holds a sentinel’s old enchantment.",
+      "locales": {
+        "pt-BR": {
+          "name": "Núcleo Rúnico Intacto"
+        }
+      }
     },
     {
       "id": "part_wraith_common",
@@ -437,7 +542,7 @@
       "marketBasePrice": 4055,
       "locales": {
         "pt-BR": {
-          "name": "Wraith Shroud",
+          "name": "Mortalha do Espectro",
           "description": "Um trapo rasgado da mortalha de um espectro, gelado ao toque."
         },
         "en-US": {
@@ -462,7 +567,12 @@
         "future_crafting",
         "future_quests"
       ],
-      "description": "A soulbound chain link that hums with trapped spiritual energy."
+      "description": "A soulbound chain link that hums with trapped spiritual energy.",
+      "locales": {
+        "pt-BR": {
+          "name": "Corrente das Almas"
+        }
+      }
     },
     {
       "id": "part_arcanewisp_common",
@@ -481,7 +591,12 @@
         "future_quests"
       ],
       "description": "A small spark of arcane light left behind by a wandering wisp.",
-      "marketBasePrice": 4285
+      "marketBasePrice": 4285,
+      "locales": {
+        "pt-BR": {
+          "name": "Faísca de Fogo-Fátuo"
+        }
+      }
     },
     {
       "id": "part_arcanewisp_rare",
@@ -499,7 +614,12 @@
         "future_crafting",
         "future_quests"
       ],
-      "description": "A condensed mana shard with unusually stable magical energy."
+      "description": "A condensed mana shard with unusually stable magical energy.",
+      "locales": {
+        "pt-BR": {
+          "name": "Fragmento de Mana Condensada"
+        }
+      }
     },
     {
       "id": "part_boneknight_common",
@@ -518,7 +638,12 @@
         "future_quests"
       ],
       "description": "A dense bone fragment left by an armored skeletal warrior.",
-      "marketBasePrice": 4785
+      "marketBasePrice": 4785,
+      "locales": {
+        "pt-BR": {
+          "name": "Osso de Cavaleiro"
+        }
+      }
     },
     {
       "id": "part_boneknight_rare",
@@ -536,7 +661,12 @@
         "future_crafting",
         "future_quests"
       ],
-      "description": "An unbroken femur preserved by unnatural strength."
+      "description": "An unbroken femur preserved by unnatural strength.",
+      "locales": {
+        "pt-BR": {
+          "name": "Fêmur Intacto"
+        }
+      }
     },
     {
       "id": "part_ruinsguardian_common",
@@ -555,7 +685,12 @@
         "future_quests"
       ],
       "description": "A guardian sigil marked with the patterns of ancient ruins.",
-      "marketBasePrice": 5025
+      "marketBasePrice": 5025,
+      "locales": {
+        "pt-BR": {
+          "name": "Sigilo do Guardião"
+        }
+      }
     },
     {
       "id": "part_ruinsguardian_rare",
@@ -573,7 +708,12 @@
         "future_crafting",
         "future_quests"
       ],
-      "description": "A rare eye-like relic that once watched over forgotten ruins."
+      "description": "A rare eye-like relic that once watched over forgotten ruins.",
+      "locales": {
+        "pt-BR": {
+          "name": "Olho do Guardião"
+        }
+      }
     },
     {
       "id": "part_mudflatcrocodile_common",
@@ -591,7 +731,12 @@
       "usableFor": [
         "market_trade"
       ],
-      "marketBasePrice": 475
+      "marketBasePrice": 475,
+      "locales": {
+        "pt-BR": {
+          "name": "Escama de Crocodilo"
+        }
+      }
     },
     {
       "id": "part_mudflatcrocodile_rare",
@@ -608,7 +753,12 @@
       "sellPriceToVendor": 4040,
       "usableFor": [
         "market_trade"
-      ]
+      ],
+      "locales": {
+        "pt-BR": {
+          "name": "Glândula Vital de Crocodilo"
+        }
+      }
     },
     {
       "id": "part_bandit_common",
@@ -632,7 +782,7 @@
           "description": "A worn tool recovered from an outlaw."
         },
         "pt-BR": {
-          "name": "Gazua do bandido",
+          "name": "Gazua do Bandido",
           "description": "Uma ferramenta desgastada recuperada de um fora da lei."
         }
       },
@@ -653,7 +803,12 @@
       "sellPriceToVendor": 5000,
       "usableFor": [
         "market_trade"
-      ]
+      ],
+      "locales": {
+        "pt-BR": {
+          "name": "Insígnia do Capitão dos Bandidos"
+        }
+      }
     },
     {
       "id": "part_kwaioua_ranger_common",
@@ -671,7 +826,12 @@
       "usableFor": [
         "market_trade"
       ],
-      "marketBasePrice": 980
+      "marketBasePrice": 980,
+      "locales": {
+        "pt-BR": {
+          "name": "Pena do Patrulheiro"
+        }
+      }
     },
     {
       "id": "part_kwaioua_ranger_rare",
@@ -688,7 +848,12 @@
       "sellPriceToVendor": 9660,
       "usableFor": [
         "market_trade"
-      ]
+      ],
+      "locales": {
+        "pt-BR": {
+          "name": "Totem do Patrulheiro Kwaiouá"
+        }
+      }
     },
     {
       "id": "part_sacredforestguardian_common",
@@ -706,7 +871,12 @@
       "usableFor": [
         "market_trade"
       ],
-      "marketBasePrice": 1555
+      "marketBasePrice": 1555,
+      "locales": {
+        "pt-BR": {
+          "name": "Casca Sagrada"
+        }
+      }
     },
     {
       "id": "part_sacredforestguardian_rare",
@@ -723,7 +893,12 @@
       "sellPriceToVendor": 10000,
       "usableFor": [
         "market_trade"
-      ]
+      ],
+      "locales": {
+        "pt-BR": {
+          "name": "Núcleo Verdejante do Guardião"
+        }
+      }
     },
     {
       "id": "part_gravelhorn_common",
@@ -741,7 +916,12 @@
       "usableFor": [
         "market_trade"
       ],
-      "marketBasePrice": 530
+      "marketBasePrice": 530,
+      "locales": {
+        "pt-BR": {
+          "name": "Fragmento de Chifre de Pedra"
+        }
+      }
     },
     {
       "id": "part_gravelhorn_rare",
@@ -758,7 +938,12 @@
       "sellPriceToVendor": 2200,
       "usableFor": [
         "market_trade"
-      ]
+      ],
+      "locales": {
+        "pt-BR": {
+          "name": "Chifre Real de Pedra"
+        }
+      }
     },
     {
       "id": "part_ridgebreaker_common",
@@ -776,7 +961,12 @@
       "usableFor": [
         "market_trade"
       ],
-      "marketBasePrice": 365
+      "marketBasePrice": 365,
+      "locales": {
+        "pt-BR": {
+          "name": "Placa de Quebra-Serras"
+        }
+      }
     },
     {
       "id": "part_ridgebreaker_rare",
@@ -793,7 +983,12 @@
       "sellPriceToVendor": 3600,
       "usableFor": [
         "market_trade"
-      ]
+      ],
+      "locales": {
+        "pt-BR": {
+          "name": "Núcleo de Quebra-Serras"
+        }
+      }
     },
     {
       "id": "part_saltfangcrab_common",
@@ -811,7 +1006,12 @@
       "usableFor": [
         "market_trade"
       ],
-      "marketBasePrice": 465
+      "marketBasePrice": 465,
+      "locales": {
+        "pt-BR": {
+          "name": "Concha Presa de Sal"
+        }
+      }
     },
     {
       "id": "part_saltfangcrab_rare",
@@ -828,7 +1028,12 @@
       "sellPriceToVendor": 3600,
       "usableFor": [
         "market_trade"
-      ]
+      ],
+      "locales": {
+        "pt-BR": {
+          "name": "Pérola Presa de Sal"
+        }
+      }
     },
     {
       "id": "part_needlebackstalker_common",
@@ -846,7 +1051,12 @@
       "usableFor": [
         "market_trade"
       ],
-      "marketBasePrice": 780
+      "marketBasePrice": 780,
+      "locales": {
+        "pt-BR": {
+          "name": "Espinho de Espreitador"
+        }
+      }
     },
     {
       "id": "part_needlebackstalker_rare",
@@ -863,7 +1073,12 @@
       "sellPriceToVendor": 4200,
       "usableFor": [
         "market_trade"
-      ]
+      ],
+      "locales": {
+        "pt-BR": {
+          "name": "Espinha Farpada do Espreitador"
+        }
+      }
     },
     {
       "id": "part_giantmosquito_common",
@@ -881,7 +1096,12 @@
       "usableFor": [
         "market_trade"
       ],
-      "marketBasePrice": 650
+      "marketBasePrice": 650,
+      "locales": {
+        "pt-BR": {
+          "name": "Asa de Carapanã Gigante"
+        }
+      }
     },
     {
       "id": "part_giantmosquito_rare",
@@ -898,7 +1118,12 @@
       "sellPriceToVendor": 5400,
       "usableFor": [
         "market_trade"
-      ]
+      ],
+      "locales": {
+        "pt-BR": {
+          "name": "Asa Iridescente de Carapanã"
+        }
+      }
     },
     {
       "id": "part_rootboundbrute_common",
@@ -916,7 +1141,12 @@
       "usableFor": [
         "market_trade"
       ],
-      "marketBasePrice": 868
+      "marketBasePrice": 868,
+      "locales": {
+        "pt-BR": {
+          "name": "Gavinha de Raiz"
+        }
+      }
     },
     {
       "id": "part_rootboundbrute_rare",
@@ -933,7 +1163,12 @@
       "sellPriceToVendor": 5800,
       "usableFor": [
         "market_trade"
-      ]
+      ],
+      "locales": {
+        "pt-BR": {
+          "name": "Cerne de Raízes"
+        }
+      }
     },
     {
       "id": "part_moonleafarcanist_common",
@@ -951,7 +1186,12 @@
       "usableFor": [
         "market_trade"
       ],
-      "marketBasePrice": 1140
+      "marketBasePrice": 1140,
+      "locales": {
+        "pt-BR": {
+          "name": "Pólen da Folha da Lua"
+        }
+      }
     },
     {
       "id": "part_moonleafarcanist_rare",
@@ -968,7 +1208,12 @@
       "sellPriceToVendor": 8200,
       "usableFor": [
         "market_trade"
-      ]
+      ],
+      "locales": {
+        "pt-BR": {
+          "name": "Semente Arcana da Folha da Lua"
+        }
+      }
     },
     {
       "id": "part_aramaianwarden_common",
@@ -986,7 +1231,12 @@
       "usableFor": [
         "market_trade"
       ],
-      "marketBasePrice": 1458
+      "marketBasePrice": 1458,
+      "locales": {
+        "pt-BR": {
+          "name": "Fragmento de Casca de Aramaia"
+        }
+      }
     },
     {
       "id": "part_aramaianwarden_rare",
@@ -1003,7 +1253,12 @@
       "sellPriceToVendor": 11000,
       "usableFor": [
         "market_trade"
-      ]
+      ],
+      "locales": {
+        "pt-BR": {
+          "name": "Sigilo do Vigia de Aramaia"
+        }
+      }
     },
     {
       "id": "part_mutantbee_common",
@@ -1022,7 +1277,12 @@
         "future_quests"
       ],
       "description": "A sharp stinger from a Mutant Bee, still carrying traces of venom.",
-      "marketBasePrice": 380
+      "marketBasePrice": 380,
+      "locales": {
+        "pt-BR": {
+          "name": "Ferrão de Abelha Mutante"
+        }
+      }
     },
     {
       "id": "part_mutantbee_rare",
@@ -1040,7 +1300,12 @@
         "future_crafting",
         "future_quests"
       ],
-      "description": "A golden drop of royal jelly produced by a Mutant Bee queen."
+      "description": "A golden drop of royal jelly produced by a Mutant Bee queen.",
+      "locales": {
+        "pt-BR": {
+          "name": "Geleia Real de Abelha Mutante"
+        }
+      }
     },
     {
       "id": "part_giantmantis_common",
@@ -1059,7 +1324,12 @@
         "future_quests"
       ],
       "description": "A vivid violet ink droplet harvested from a Giant Mantis; glossy, thick, and strongly pigmented.",
-      "marketBasePrice": 435
+      "marketBasePrice": 435,
+      "locales": {
+        "pt-BR": {
+          "name": "Tinta Violeta de Louva-a-Deus"
+        }
+      }
     },
     {
       "id": "part_giantmantis_rare",
@@ -1077,7 +1347,12 @@
         "future_crafting",
         "future_quests"
       ],
-      "description": "A sharp scythe blade shed by a Giant Mantis, light enough to keep an edge."
+      "description": "A sharp scythe blade shed by a Giant Mantis, light enough to keep an edge.",
+      "locales": {
+        "pt-BR": {
+          "name": "Lâmina de Louva-a-Deus Gigante"
+        }
+      }
     },
     {
       "id": "part_flamingtreant_common",
@@ -1119,7 +1394,12 @@
         "future_crafting",
         "future_quests"
       ],
-      "description": "A piece of flame-hollow heartwood with ember-like veins running through the grain."
+      "description": "A piece of flame-hollow heartwood with ember-like veins running through the grain.",
+      "locales": {
+        "pt-BR": {
+          "name": "Cerne Oco em Chamas"
+        }
+      }
     },
     {
       "id": "part_flamingtreant_bark",
@@ -1164,7 +1444,12 @@
       "usableFor": [
         "market_trade"
       ],
-      "marketBasePrice": 510
+      "marketBasePrice": 510,
+      "locales": {
+        "pt-BR": {
+          "name": "Glândula de Seda de Aranha"
+        }
+      }
     },
     {
       "id": "part_giantspider_rare",
@@ -1181,7 +1466,12 @@
       "sellPriceToVendor": 5200,
       "usableFor": [
         "market_trade"
-      ]
+      ],
+      "locales": {
+        "pt-BR": {
+          "name": "Presa Carmesim de Aranha"
+        }
+      }
     },
     {
       "id": "part_unicorn_common",
@@ -1199,7 +1489,12 @@
       "usableFor": [
         "market_trade"
       ],
-      "marketBasePrice": 715
+      "marketBasePrice": 715,
+      "locales": {
+        "pt-BR": {
+          "name": "Fio de Crina de Unicórnio"
+        }
+      }
     },
     {
       "id": "part_unicorn_rare",
@@ -1216,7 +1511,12 @@
       "sellPriceToVendor": 7200,
       "usableFor": [
         "market_trade"
-      ]
+      ],
+      "locales": {
+        "pt-BR": {
+          "name": "Chifre de Cristal de Unicórnio"
+        }
+      }
     }
   ],
   "consumables": [
@@ -1234,7 +1534,12 @@
       "sellPriceToVendor": 7,
       "cooldownInSeconds": 10,
       "levelReq": 1,
-      "description": "Restores 70 HP when used."
+      "description": "Restores 70 HP when used.",
+      "locales": {
+        "pt-BR": {
+          "name": "Poção de HP Pequena"
+        }
+      }
     },
     {
       "id": "pot_hp_medium",
@@ -1250,7 +1555,12 @@
       "sellPriceToVendor": 20,
       "cooldownInSeconds": 10,
       "levelReq": 13,
-      "description": "Restores 180 HP when used."
+      "description": "Restores 180 HP when used.",
+      "locales": {
+        "pt-BR": {
+          "name": "Poção de HP Média"
+        }
+      }
     },
     {
       "id": "pot_hp_large",
@@ -1266,7 +1576,12 @@
       "sellPriceToVendor": 45,
       "cooldownInSeconds": 10,
       "levelReq": 30,
-      "description": "Restores 450 HP when used."
+      "description": "Restores 450 HP when used.",
+      "locales": {
+        "pt-BR": {
+          "name": "Poção de HP Grande"
+        }
+      }
     },
     {
       "id": "pot_sp_small",
@@ -1282,7 +1597,12 @@
       "sellPriceToVendor": 7,
       "cooldownInSeconds": 10,
       "levelReq": 1,
-      "description": "Restores 50 SP when used."
+      "description": "Restores 50 SP when used.",
+      "locales": {
+        "pt-BR": {
+          "name": "Poção de SP Pequena"
+        }
+      }
     },
     {
       "id": "pot_sp_medium",
@@ -1298,7 +1618,12 @@
       "sellPriceToVendor": 20,
       "cooldownInSeconds": 10,
       "levelReq": 13,
-      "description": "Restores 150 SP when used."
+      "description": "Restores 150 SP when used.",
+      "locales": {
+        "pt-BR": {
+          "name": "Poção de SP Média"
+        }
+      }
     },
     {
       "id": "pot_sp_large",
@@ -1314,7 +1639,12 @@
       "sellPriceToVendor": 45,
       "cooldownInSeconds": 10,
       "levelReq": 30,
-      "description": "Restores 380 SP when used."
+      "description": "Restores 380 SP when used.",
+      "locales": {
+        "pt-BR": {
+          "name": "Poção de SP Grande"
+        }
+      }
     },
     {
       "id": "antidote",
@@ -1369,7 +1699,7 @@
           "description": "Throw it at a foe through a Gambit: 10 magic damage every 5 seconds for 30 seconds. Shares the Super Tonic cooldown."
         },
         "pt-BR": {
-          "name": "Deadly Poison",
+          "name": "Veneno Mortal",
           "description": "Jogue em um inimigo pelo Gambit: 10 de dano mágico a cada 5 segundos, por 30 segundos. Divide o tempo de espera com os outros super tônicos."
         }
       }
@@ -1416,7 +1746,12 @@
       "maxStack": 20,
       "sellPriceToVendor": 7,
       "cooldownInSeconds": 0,
-      "description": "A prepared food that grants HP regeneration of 4 and SP regeneration of 1 per 10 ticks for 60 minutes."
+      "description": "A prepared food that grants HP regeneration of 4 and SP regeneration of 1 per 10 ticks for 60 minutes.",
+      "locales": {
+        "pt-BR": {
+          "name": "Pão"
+        }
+      }
     },
     {
       "id": "food_cheese",
@@ -1433,7 +1768,12 @@
       "maxStack": 20,
       "sellPriceToVendor": 7,
       "cooldownInSeconds": 0,
-      "description": "A prepared food that grants HP regeneration of 8 and SP regeneration of 1 per 10 ticks for 60 minutes."
+      "description": "A prepared food that grants HP regeneration of 8 and SP regeneration of 1 per 10 ticks for 60 minutes.",
+      "locales": {
+        "pt-BR": {
+          "name": "Queijo Curado"
+        }
+      }
     },
     {
       "id": "food_blueberry",
@@ -1450,7 +1790,12 @@
       "maxStack": 20,
       "sellPriceToVendor": 7,
       "cooldownInSeconds": 0,
-      "description": "A prepared food that grants HP regeneration of 1 and SP regeneration of 4 per 10 ticks for 60 minutes."
+      "description": "A prepared food that grants HP regeneration of 1 and SP regeneration of 4 per 10 ticks for 60 minutes.",
+      "locales": {
+        "pt-BR": {
+          "name": "Geleia de Mirtilo"
+        }
+      }
     },
     {
       "id": "food_herbtea",
@@ -1467,7 +1812,12 @@
       "maxStack": 20,
       "sellPriceToVendor": 7,
       "cooldownInSeconds": 0,
-      "description": "A prepared food that grants HP regeneration of 1 and SP regeneration of 8 per 10 ticks for 60 minutes."
+      "description": "A prepared food that grants HP regeneration of 1 and SP regeneration of 8 per 10 ticks for 60 minutes.",
+      "locales": {
+        "pt-BR": {
+          "name": "Chá de Ervas"
+        }
+      }
     },
     {
       "id": "food_honey",
@@ -1484,7 +1834,12 @@
       "maxStack": 20,
       "sellPriceToVendor": 7,
       "cooldownInSeconds": 0,
-      "description": "A prepared food that grants HP regeneration of 4 and SP regeneration of 4 per 10 ticks for 60 minutes."
+      "description": "A prepared food that grants HP regeneration of 4 and SP regeneration of 4 per 10 ticks for 60 minutes.",
+      "locales": {
+        "pt-BR": {
+          "name": "Mel"
+        }
+      }
     },
     {
       "id": "food_stew",
@@ -1501,7 +1856,12 @@
       "maxStack": 20,
       "sellPriceToVendor": 7,
       "cooldownInSeconds": 0,
-      "description": "A prepared food that grants HP regeneration of 6 and SP regeneration of 6 per 10 ticks for 60 minutes."
+      "description": "A prepared food that grants HP regeneration of 6 and SP regeneration of 6 per 10 ticks for 60 minutes.",
+      "locales": {
+        "pt-BR": {
+          "name": "Ensopado do Caçador"
+        }
+      }
     },
     {
       "id": "food_roast",
@@ -1518,7 +1878,12 @@
       "maxStack": 20,
       "sellPriceToVendor": 7,
       "cooldownInSeconds": 0,
-      "description": "A prepared food that grants HP regeneration of 10 and SP regeneration of 2 per 10 ticks for 60 minutes."
+      "description": "A prepared food that grants HP regeneration of 10 and SP regeneration of 2 per 10 ticks for 60 minutes.",
+      "locales": {
+        "pt-BR": {
+          "name": "Churrasco"
+        }
+      }
     },
     {
       "id": "elixir",
@@ -1681,7 +2046,7 @@
       "description": "Doubles Attack Speed for 30 seconds.",
       "locales": {
         "pt-BR": {
-          "name": "Haste Shot",
+          "name": "Shot de Rapidez",
           "description": "Dobra a Velocidade de Ataque por 30 segundos."
         },
         "en-US": {
@@ -1737,7 +2102,7 @@
       "locales": {
         "pt-BR": {
           "name": "Fada na Garrafa",
-          "description": "Quando ativada por Self: Status = KO, revive você com HP completo, zero SP e remove todos os buffs e debuffs ativos. Compartilha um cooldown de 60 segundos com Super Tônicos."
+          "description": "Usada quando você cai: revive você com HP cheio, sem SP, e tira todos os buffs e debuffs. Divide o tempo de espera de 60 segundos com os Super Tônicos."
         },
         "en-US": {
           "name": "Fairy in a Bottle",
@@ -1769,7 +2134,7 @@
         },
         "pt-BR": {
           "name": "Chá de Folha de Sapupema",
-          "description": "Revive um aliado KO com 50% do HP e SP máximos, preservando todos os outros efeitos. Compartilha um cooldown de 60 segundos com Super Tônicos."
+          "description": "Revive um aliado nocauteado com 50% do HP e do SP máximos e mantém todos os outros efeitos nele. Divide o tempo de espera de 60 segundos com os Super Tônicos."
         }
       }
     }
@@ -1848,7 +2213,12 @@
           "LUK"
         ]
       },
-      "description": "An entry-level sword for adventurers. Base attributes: +11 Attack. May gain bonus attributes when dropped or crafted."
+      "description": "An entry-level sword for adventurers. Base attributes: +11 Attack. May gain bonus attributes when dropped or crafted.",
+      "locales": {
+        "pt-BR": {
+          "name": "Espada de Bronze"
+        }
+      }
     },
     {
       "id": "equip_sword_t2",
@@ -1923,7 +2293,12 @@
           "LUK"
         ]
       },
-      "description": "A reinforced sword for adventurers. Base attributes: +28 Attack. May gain bonus attributes when dropped or crafted."
+      "description": "A reinforced sword for adventurers. Base attributes: +28 Attack. May gain bonus attributes when dropped or crafted.",
+      "locales": {
+        "pt-BR": {
+          "name": "Espada Dourada"
+        }
+      }
     },
     {
       "id": "equip_sword_t3",
@@ -1998,7 +2373,12 @@
           "LUK"
         ]
       },
-      "description": "An ancient sword for adventurers. Base attributes: +52 Attack. May gain bonus attributes when dropped or crafted."
+      "description": "An ancient sword for adventurers. Base attributes: +52 Attack. May gain bonus attributes when dropped or crafted.",
+      "locales": {
+        "pt-BR": {
+          "name": "Espada Real"
+        }
+      }
     },
     {
       "id": "equip_greatsword_t1",
@@ -2068,7 +2448,12 @@
           "LUK"
         ]
       },
-      "description": "An entry-level greatsword for adventurers. Base attributes: +17 Attack. Requires both hands. May gain bonus attributes when dropped or crafted."
+      "description": "An entry-level greatsword for adventurers. Base attributes: +17 Attack. Requires both hands. May gain bonus attributes when dropped or crafted.",
+      "locales": {
+        "pt-BR": {
+          "name": "Montante de Bronze"
+        }
+      }
     },
     {
       "id": "equip_greatsword_t2",
@@ -2138,7 +2523,12 @@
           "LUK"
         ]
       },
-      "description": "A reinforced greatsword for adventurers. Base attributes: +41 Attack. Requires both hands. May gain bonus attributes when dropped or crafted."
+      "description": "A reinforced greatsword for adventurers. Base attributes: +41 Attack. Requires both hands. May gain bonus attributes when dropped or crafted.",
+      "locales": {
+        "pt-BR": {
+          "name": "Katana"
+        }
+      }
     },
     {
       "id": "equip_greatsword_t3",
@@ -2208,7 +2598,12 @@
           "LUK"
         ]
       },
-      "description": "An ancient greatsword for adventurers. Base attributes: +76 Attack. Requires both hands. May gain bonus attributes when dropped or crafted."
+      "description": "An ancient greatsword for adventurers. Base attributes: +76 Attack. Requires both hands. May gain bonus attributes when dropped or crafted.",
+      "locales": {
+        "pt-BR": {
+          "name": "Montante Real"
+        }
+      }
     },
     {
       "id": "equip_knife",
@@ -2244,7 +2639,12 @@
           "LUK"
         ]
       },
-      "description": "An entry-level dagger for adventurers. Base attributes: +11 Attack. Can be used in the secondary hand. May gain bonus attributes when dropped or crafted."
+      "description": "An entry-level dagger for adventurers. Base attributes: +11 Attack. Can be used in the secondary hand. May gain bonus attributes when dropped or crafted.",
+      "locales": {
+        "pt-BR": {
+          "name": "Faca de Campo"
+        }
+      }
     },
     {
       "id": "equip_dagger_t1",
@@ -2321,7 +2721,12 @@
           "LUK"
         ]
       },
-      "description": "An entry-level dagger for adventurers. Base attributes: +9 Attack. Can be used in the secondary hand. May gain bonus attributes when dropped or crafted."
+      "description": "An entry-level dagger for adventurers. Base attributes: +9 Attack. Can be used in the secondary hand. May gain bonus attributes when dropped or crafted.",
+      "locales": {
+        "pt-BR": {
+          "name": "Adaga de Bronze"
+        }
+      }
     },
     {
       "id": "equip_dagger_t2",
@@ -2398,7 +2803,12 @@
           "LUK"
         ]
       },
-      "description": "A reinforced dagger for adventurers. Base attributes: +23 Attack. Can be used in the secondary hand. May gain bonus attributes when dropped or crafted."
+      "description": "A reinforced dagger for adventurers. Base attributes: +23 Attack. Can be used in the secondary hand. May gain bonus attributes when dropped or crafted.",
+      "locales": {
+        "pt-BR": {
+          "name": "Adaga Dourada"
+        }
+      }
     },
     {
       "id": "equip_dagger_t3",
@@ -2475,7 +2885,12 @@
           "LUK"
         ]
       },
-      "description": "An ancient dagger for adventurers. Base attributes: +44 Attack. Can be used in the secondary hand. May gain bonus attributes when dropped or crafted."
+      "description": "An ancient dagger for adventurers. Base attributes: +44 Attack. Can be used in the secondary hand. May gain bonus attributes when dropped or crafted.",
+      "locales": {
+        "pt-BR": {
+          "name": "Adaga Real"
+        }
+      }
     },
     {
       "id": "equip_bow_t1",
@@ -2545,7 +2960,12 @@
           "LUK"
         ]
       },
-      "description": "An entry-level bow for adventurers. Base attributes: +21 Attack. Requires both hands. May gain bonus attributes when dropped or crafted."
+      "description": "An entry-level bow for adventurers. Base attributes: +21 Attack. Requires both hands. May gain bonus attributes when dropped or crafted.",
+      "locales": {
+        "pt-BR": {
+          "name": "Arco de Teixo"
+        }
+      }
     },
     {
       "id": "equip_bow_t2",
@@ -2615,7 +3035,12 @@
           "LUK"
         ]
       },
-      "description": "A reinforced bow for adventurers. Base attributes: +45 Attack. Requires both hands. May gain bonus attributes when dropped or crafted."
+      "description": "A reinforced bow for adventurers. Base attributes: +45 Attack. Requires both hands. May gain bonus attributes when dropped or crafted.",
+      "locales": {
+        "pt-BR": {
+          "name": "Arco Dourado"
+        }
+      }
     },
     {
       "id": "equip_bow_t3",
@@ -2685,7 +3110,12 @@
           "LUK"
         ]
       },
-      "description": "An ancient bow for adventurers. Base attributes: +79 Attack. Requires both hands. May gain bonus attributes when dropped or crafted."
+      "description": "An ancient bow for adventurers. Base attributes: +79 Attack. Requires both hands. May gain bonus attributes when dropped or crafted.",
+      "locales": {
+        "pt-BR": {
+          "name": "Arco Carmesim de Elite"
+        }
+      }
     },
     {
       "id": "equip_staff_t1",
@@ -2755,7 +3185,12 @@
           "LUK"
         ]
       },
-      "description": "An entry-level staff for adventurers. Base attributes: +12 Magic Attack. Requires both hands. May gain bonus attributes when dropped or crafted."
+      "description": "An entry-level staff for adventurers. Base attributes: +12 Magic Attack. Requires both hands. May gain bonus attributes when dropped or crafted.",
+      "locales": {
+        "pt-BR": {
+          "name": "Cajado da Magia"
+        }
+      }
     },
     {
       "id": "equip_staff_t2",
@@ -2825,7 +3260,12 @@
           "LUK"
         ]
       },
-      "description": "A reinforced staff for adventurers. Base attributes: +26 Magic Attack. Requires both hands. May gain bonus attributes when dropped or crafted."
+      "description": "A reinforced staff for adventurers. Base attributes: +26 Magic Attack. Requires both hands. May gain bonus attributes when dropped or crafted.",
+      "locales": {
+        "pt-BR": {
+          "name": "Cajado Simples da Alta Ordem"
+        }
+      }
     },
     {
       "id": "equip_staff_t3",
@@ -2895,7 +3335,12 @@
           "LUK"
         ]
       },
-      "description": "An ancient staff for adventurers. Base attributes: +48 Magic Attack. Requires both hands. May gain bonus attributes when dropped or crafted."
+      "description": "An ancient staff for adventurers. Base attributes: +48 Magic Attack. Requires both hands. May gain bonus attributes when dropped or crafted.",
+      "locales": {
+        "pt-BR": {
+          "name": "Cajado Ancestral do Mago Negro"
+        }
+      }
     },
     {
       "id": "equip_rod_t1",
@@ -2970,7 +3415,12 @@
           "LUK"
         ]
       },
-      "description": "An entry-level rod for adventurers. Base attributes: +8 Magic Attack. May gain bonus attributes when dropped or crafted."
+      "description": "An entry-level rod for adventurers. Base attributes: +8 Magic Attack. May gain bonus attributes when dropped or crafted.",
+      "locales": {
+        "pt-BR": {
+          "name": "Varinha de Jade"
+        }
+      }
     },
     {
       "id": "equip_rod_t2",
@@ -3045,7 +3495,12 @@
           "LUK"
         ]
       },
-      "description": "A reinforced rod for adventurers. Base attributes: +18 Magic Attack. May gain bonus attributes when dropped or crafted."
+      "description": "A reinforced rod for adventurers. Base attributes: +18 Magic Attack. May gain bonus attributes when dropped or crafted.",
+      "locales": {
+        "pt-BR": {
+          "name": "Varinha de Safira"
+        }
+      }
     },
     {
       "id": "equip_rod_t3",
@@ -3120,7 +3575,12 @@
           "LUK"
         ]
       },
-      "description": "An ancient rod for adventurers. Base attributes: +32 Magic Attack. May gain bonus attributes when dropped or crafted."
+      "description": "An ancient rod for adventurers. Base attributes: +32 Magic Attack. May gain bonus attributes when dropped or crafted.",
+      "locales": {
+        "pt-BR": {
+          "name": "Varinha Rúnica"
+        }
+      }
     },
     {
       "id": "equip_shield_t1",
@@ -3181,7 +3641,12 @@
           "LUK"
         ]
       },
-      "description": "An entry-level shield for adventurers. Base attributes: +10 Defense. May gain bonus attributes when dropped or crafted."
+      "description": "An entry-level shield for adventurers. Base attributes: +10 Defense. May gain bonus attributes when dropped or crafted.",
+      "locales": {
+        "pt-BR": {
+          "name": "Escudo de Carvalho"
+        }
+      }
     },
     {
       "id": "equip_shield_t2",
@@ -3242,7 +3707,12 @@
           "LUK"
         ]
       },
-      "description": "A reinforced shield for adventurers. Base attributes: +22 Defense. May gain bonus attributes when dropped or crafted."
+      "description": "A reinforced shield for adventurers. Base attributes: +22 Defense. May gain bonus attributes when dropped or crafted.",
+      "locales": {
+        "pt-BR": {
+          "name": "Escudo do Cavaleiro"
+        }
+      }
     },
     {
       "id": "equip_shield_t3",
@@ -3303,7 +3773,12 @@
           "LUK"
         ]
       },
-      "description": "An ancient shield for adventurers. Base attributes: +40 Defense. May gain bonus attributes when dropped or crafted."
+      "description": "An ancient shield for adventurers. Base attributes: +40 Defense. May gain bonus attributes when dropped or crafted.",
+      "locales": {
+        "pt-BR": {
+          "name": "Escudo Real"
+        }
+      }
     },
     {
       "id": "equip_rune_t1",
@@ -3364,7 +3839,12 @@
           "LUK"
         ]
       },
-      "description": "An entry-level rune for adventurers. Base attributes: +2 Defense, +15 Magic Defense. May gain bonus attributes when dropped or crafted."
+      "description": "An entry-level rune for adventurers. Base attributes: +2 Defense, +15 Magic Defense. May gain bonus attributes when dropped or crafted.",
+      "locales": {
+        "pt-BR": {
+          "name": "Runa Azul"
+        }
+      }
     },
     {
       "id": "equip_rune_t2",
@@ -3425,7 +3905,12 @@
           "LUK"
         ]
       },
-      "description": "A reinforced rune for adventurers. Base attributes: +5 Defense, +30 Magic Defense. May gain bonus attributes when dropped or crafted."
+      "description": "A reinforced rune for adventurers. Base attributes: +5 Defense, +30 Magic Defense. May gain bonus attributes when dropped or crafted.",
+      "locales": {
+        "pt-BR": {
+          "name": "Runa Carmesim"
+        }
+      }
     },
     {
       "id": "equip_rune_t3",
@@ -3486,7 +3971,12 @@
           "LUK"
         ]
       },
-      "description": "An ancient rune for adventurers. Base attributes: +10 Defense, +53 Magic Defense. May gain bonus attributes when dropped or crafted."
+      "description": "An ancient rune for adventurers. Base attributes: +10 Defense, +53 Magic Defense. May gain bonus attributes when dropped or crafted.",
+      "locales": {
+        "pt-BR": {
+          "name": "Runa Violeta"
+        }
+      }
     },
     {
       "id": "equip_head_phys_t1",
@@ -3549,7 +4039,12 @@
           "LUK"
         ]
       },
-      "description": "An entry-level head armor for adventurers. Base attributes: +4 Defense. It may gain bonus attributes when dropped or crafted."
+      "description": "An entry-level head armor for adventurers. Base attributes: +4 Defense. It may gain bonus attributes when dropped or crafted.",
+      "locales": {
+        "pt-BR": {
+          "name": "Elmo de Couro"
+        }
+      }
     },
     {
       "id": "equip_head_magic_t1",
@@ -3611,7 +4106,12 @@
           "LUK"
         ]
       },
-      "description": "An entry-level head armor for adventurers. Base attributes: +5 Magic Defense. It may gain bonus attributes when dropped or crafted."
+      "description": "An entry-level head armor for adventurers. Base attributes: +5 Magic Defense. It may gain bonus attributes when dropped or crafted.",
+      "locales": {
+        "pt-BR": {
+          "name": "Capuz da Agudeza"
+        }
+      }
     },
     {
       "id": "equip_head_phys_t2",
@@ -3674,7 +4174,12 @@
           "LUK"
         ]
       },
-      "description": "A reinforced head armor for adventurers. Base attributes: +9 Defense. It may gain bonus attributes when dropped or crafted."
+      "description": "A reinforced head armor for adventurers. Base attributes: +9 Defense. It may gain bonus attributes when dropped or crafted.",
+      "locales": {
+        "pt-BR": {
+          "name": "Elmo de Bronze"
+        }
+      }
     },
     {
       "id": "equip_head_magic_t2",
@@ -3736,7 +4241,12 @@
           "LUK"
         ]
       },
-      "description": "A reinforced head armor for adventurers. Base attributes: +9 Magic Defense. It may gain bonus attributes when dropped or crafted."
+      "description": "A reinforced head armor for adventurers. Base attributes: +9 Magic Defense. It may gain bonus attributes when dropped or crafted.",
+      "locales": {
+        "pt-BR": {
+          "name": "Chapéu de Mago Carmesim"
+        }
+      }
     },
     {
       "id": "equip_head_phys_t3",
@@ -3799,7 +4309,12 @@
           "LUK"
         ]
       },
-      "description": "An ancient head armor for adventurers. Base attributes: +16 Defense. It may gain bonus attributes when dropped or crafted."
+      "description": "An ancient head armor for adventurers. Base attributes: +16 Defense. It may gain bonus attributes when dropped or crafted.",
+      "locales": {
+        "pt-BR": {
+          "name": "Elmo do Guerreiro Temido"
+        }
+      }
     },
     {
       "id": "equip_head_magic_t3",
@@ -3861,7 +4376,12 @@
           "LUK"
         ]
       },
-      "description": "An ancient head armor for adventurers. Base attributes: +14 Magic Defense. It may gain bonus attributes when dropped or crafted."
+      "description": "An ancient head armor for adventurers. Base attributes: +14 Magic Defense. It may gain bonus attributes when dropped or crafted.",
+      "locales": {
+        "pt-BR": {
+          "name": "Chapéu do Arquimago"
+        }
+      }
     },
     {
       "id": "equip_body_phys_t1",
@@ -3924,7 +4444,12 @@
           "LUK"
         ]
       },
-      "description": "An entry-level chest armor for adventurers. Base attributes: +8 Defense. It may gain bonus attributes when dropped or crafted."
+      "description": "An entry-level chest armor for adventurers. Base attributes: +8 Defense. It may gain bonus attributes when dropped or crafted.",
+      "locales": {
+        "pt-BR": {
+          "name": "Traje de Couro do Patrulheiro"
+        }
+      }
     },
     {
       "id": "equip_body_magic_t1",
@@ -3986,7 +4511,12 @@
           "LUK"
         ]
       },
-      "description": "An entry-level chest armor for adventurers. Base attributes: +9 Magic Defense. It may gain bonus attributes when dropped or crafted."
+      "description": "An entry-level chest armor for adventurers. Base attributes: +9 Magic Defense. It may gain bonus attributes when dropped or crafted.",
+      "locales": {
+        "pt-BR": {
+          "name": "Túnica do Erudito"
+        }
+      }
     },
     {
       "id": "equip_body_phys_t2",
@@ -4049,7 +4579,12 @@
           "LUK"
         ]
       },
-      "description": "A reinforced chest armor for adventurers. Base attributes: +18 Defense. It may gain bonus attributes when dropped or crafted."
+      "description": "A reinforced chest armor for adventurers. Base attributes: +18 Defense. It may gain bonus attributes when dropped or crafted.",
+      "locales": {
+        "pt-BR": {
+          "name": "Armadura de Placas"
+        }
+      }
     },
     {
       "id": "equip_body_magic_t2",
@@ -4111,7 +4646,12 @@
           "LUK"
         ]
       },
-      "description": "A reinforced chest armor for adventurers. Base attributes: +18 Magic Defense. It may gain bonus attributes when dropped or crafted."
+      "description": "A reinforced chest armor for adventurers. Base attributes: +18 Magic Defense. It may gain bonus attributes when dropped or crafted.",
+      "locales": {
+        "pt-BR": {
+          "name": "Manto do Mago Carmesim"
+        }
+      }
     },
     {
       "id": "equip_body_phys_t3",
@@ -4174,7 +4714,12 @@
           "LUK"
         ]
       },
-      "description": "An ancient chest armor for adventurers. Base attributes: +32 Defense. It may gain bonus attributes when dropped or crafted."
+      "description": "An ancient chest armor for adventurers. Base attributes: +32 Defense. It may gain bonus attributes when dropped or crafted.",
+      "locales": {
+        "pt-BR": {
+          "name": "Armadura do Cavaleiro Negro"
+        }
+      }
     },
     {
       "id": "equip_body_magic_t3",
@@ -4236,7 +4781,12 @@
           "LUK"
         ]
       },
-      "description": "An ancient chest armor for adventurers. Base attributes: +27 Magic Defense. It may gain bonus attributes when dropped or crafted."
+      "description": "An ancient chest armor for adventurers. Base attributes: +27 Magic Defense. It may gain bonus attributes when dropped or crafted.",
+      "locales": {
+        "pt-BR": {
+          "name": "Manto do Arquimago"
+        }
+      }
     },
     {
       "id": "equip_cape_phys_t1",
@@ -4299,7 +4849,12 @@
           "LUK"
         ]
       },
-      "description": "An entry-level cape for adventurers. Base attributes: +3 Defense. It may gain bonus attributes when dropped or crafted."
+      "description": "An entry-level cape for adventurers. Base attributes: +3 Defense. It may gain bonus attributes when dropped or crafted.",
+      "locales": {
+        "pt-BR": {
+          "name": "Capa do Batedor"
+        }
+      }
     },
     {
       "id": "equip_cape_magic_t1",
@@ -4361,7 +4916,12 @@
           "LUK"
         ]
       },
-      "description": "An entry-level cape for adventurers. Base attributes: +3 Magic Defense. It may gain bonus attributes when dropped or crafted."
+      "description": "An entry-level cape for adventurers. Base attributes: +3 Magic Defense. It may gain bonus attributes when dropped or crafted.",
+      "locales": {
+        "pt-BR": {
+          "name": "Capa Mágica"
+        }
+      }
     },
     {
       "id": "equip_cape_phys_t2",
@@ -4424,7 +4984,12 @@
           "LUK"
         ]
       },
-      "description": "A reinforced cape for adventurers. Base attributes: +7 Defense. It may gain bonus attributes when dropped or crafted."
+      "description": "A reinforced cape for adventurers. Base attributes: +7 Defense. It may gain bonus attributes when dropped or crafted.",
+      "locales": {
+        "pt-BR": {
+          "name": "Capa de Guerra do Bárbaro"
+        }
+      }
     },
     {
       "id": "equip_cape_magic_t2",
@@ -4486,7 +5051,12 @@
           "LUK"
         ]
       },
-      "description": "A reinforced cape for adventurers. Base attributes: +6 Magic Defense. It may gain bonus attributes when dropped or crafted."
+      "description": "A reinforced cape for adventurers. Base attributes: +6 Magic Defense. It may gain bonus attributes when dropped or crafted.",
+      "locales": {
+        "pt-BR": {
+          "name": "Capa do Mago"
+        }
+      }
     },
     {
       "id": "equip_cape_phys_t3",
@@ -4549,7 +5119,12 @@
           "LUK"
         ]
       },
-      "description": "An ancient cape for adventurers. Base attributes: +12 Defense. It may gain bonus attributes when dropped or crafted."
+      "description": "An ancient cape for adventurers. Base attributes: +12 Defense. It may gain bonus attributes when dropped or crafted.",
+      "locales": {
+        "pt-BR": {
+          "name": "Capa Real do Cavaleiro"
+        }
+      }
     },
     {
       "id": "equip_cape_magic_t3",
@@ -4611,7 +5186,12 @@
           "LUK"
         ]
       },
-      "description": "An ancient cape for adventurers. Base attributes: +9 Magic Defense. It may gain bonus attributes when dropped or crafted."
+      "description": "An ancient cape for adventurers. Base attributes: +9 Magic Defense. It may gain bonus attributes when dropped or crafted.",
+      "locales": {
+        "pt-BR": {
+          "name": "Capa do Sigilo do Arquimago"
+        }
+      }
     },
     {
       "id": "equip_accessory_sor_t1",
@@ -4668,7 +5248,12 @@
           "LUK"
         ]
       },
-      "description": "An entry-level accessory for adventurers. Base attributes: balanced basic attributes. It may gain bonus attributes when dropped or crafted."
+      "description": "An entry-level accessory for adventurers. Base attributes: balanced basic attributes. It may gain bonus attributes when dropped or crafted.",
+      "locales": {
+        "pt-BR": {
+          "name": "Anel da Sorte Gasto"
+        }
+      }
     },
     {
       "id": "equip_accessory_dex_t1",
@@ -4729,7 +5314,12 @@
           "LUK"
         ]
       },
-      "description": "An entry-level accessory for adventurers. Base attributes: balanced basic attributes. It may gain bonus attributes when dropped or crafted."
+      "description": "An entry-level accessory for adventurers. Base attributes: balanced basic attributes. It may gain bonus attributes when dropped or crafted.",
+      "locales": {
+        "pt-BR": {
+          "name": "Anel da Precisão Gasto"
+        }
+      }
     },
     {
       "id": "equip_accessory_sor_t2",
@@ -4790,7 +5380,12 @@
           "LUK"
         ]
       },
-      "description": "A reinforced accessory for adventurers. Base attributes: balanced basic attributes. It may gain bonus attributes when dropped or crafted."
+      "description": "A reinforced accessory for adventurers. Base attributes: balanced basic attributes. It may gain bonus attributes when dropped or crafted.",
+      "locales": {
+        "pt-BR": {
+          "name": "Anel da Sorte Reforçado"
+        }
+      }
     },
     {
       "id": "equip_accessory_dex_t2",
@@ -4851,7 +5446,12 @@
           "LUK"
         ]
       },
-      "description": "A reinforced accessory for adventurers. Base attributes: balanced basic attributes. It may gain bonus attributes when dropped or crafted."
+      "description": "A reinforced accessory for adventurers. Base attributes: balanced basic attributes. It may gain bonus attributes when dropped or crafted.",
+      "locales": {
+        "pt-BR": {
+          "name": "Anel da Precisão Reforçado"
+        }
+      }
     },
     {
       "id": "equip_accessory_sor_t3",
@@ -4912,7 +5512,12 @@
           "LUK"
         ]
       },
-      "description": "An ancient accessory for adventurers. Base attributes: balanced basic attributes. It may gain bonus attributes when dropped or crafted."
+      "description": "An ancient accessory for adventurers. Base attributes: balanced basic attributes. It may gain bonus attributes when dropped or crafted.",
+      "locales": {
+        "pt-BR": {
+          "name": "Anel da Sorte Ancestral"
+        }
+      }
     },
     {
       "id": "equip_accessory_dex_t3",
@@ -4973,7 +5578,12 @@
           "LUK"
         ]
       },
-      "description": "An ancient accessory for adventurers. Base attributes: balanced basic attributes. It may gain bonus attributes when dropped or crafted."
+      "description": "An ancient accessory for adventurers. Base attributes: balanced basic attributes. It may gain bonus attributes when dropped or crafted.",
+      "locales": {
+        "pt-BR": {
+          "name": "Anel da Precisão Ancestral"
+        }
+      }
     },
     {
       "id": "equip_shoes_earth_t2",
@@ -5349,7 +5959,7 @@
           "description": "Future Ironbound equipment preview. Crafting is unavailable until the iron supply arrives."
         },
         "pt-BR": {
-          "name": "Dreaded Warrior's Helm de Ferro",
+          "name": "Elmo do Guerreiro Temido de Ferro",
           "description": "Prévia de equipamento de ferro. Fabricação indisponível até a chegada da cadeia de ferro."
         }
       }
@@ -5393,7 +6003,7 @@
           "description": "Future Ironbound equipment preview. Crafting is unavailable until the iron supply arrives."
         },
         "pt-BR": {
-          "name": "Archmage's Hat de Ferro",
+          "name": "Chapéu do Arquimago de Ferro",
           "description": "Prévia de equipamento de ferro. Fabricação indisponível até a chegada da cadeia de ferro."
         }
       }
@@ -5465,7 +6075,7 @@
           "description": "Future Ironbound equipment preview. Crafting is unavailable until the iron supply arrives."
         },
         "pt-BR": {
-          "name": "Dark Knight's Armor de Ferro",
+          "name": "Armadura do Cavaleiro Negro de Ferro",
           "description": "Prévia de equipamento de ferro. Fabricação indisponível até a chegada da cadeia de ferro."
         }
       }
@@ -5509,7 +6119,7 @@
           "description": "Future Ironbound equipment preview. Crafting is unavailable until the iron supply arrives."
         },
         "pt-BR": {
-          "name": "Archmage's Robe de Ferro",
+          "name": "Manto do Arquimago de Ferro",
           "description": "Prévia de equipamento de ferro. Fabricação indisponível até a chegada da cadeia de ferro."
         }
       }
@@ -5554,7 +6164,7 @@
           "description": "Future Ironbound equipment preview. Crafting is unavailable until the iron supply arrives."
         },
         "pt-BR": {
-          "name": "Knight's Royal Cape de Ferro",
+          "name": "Capa Real do Cavaleiro de Ferro",
           "description": "Prévia de equipamento de ferro. Fabricação indisponível até a chegada da cadeia de ferro."
         }
       }
@@ -5598,7 +6208,7 @@
           "description": "Future Ironbound equipment preview. Crafting is unavailable until the iron supply arrives."
         },
         "pt-BR": {
-          "name": "Archmage's Sigil Cape de Ferro",
+          "name": "Capa do Sigilo do Arquimago de Ferro",
           "description": "Prévia de equipamento de ferro. Fabricação indisponível até a chegada da cadeia de ferro."
         }
       }
@@ -5645,7 +6255,7 @@
           "description": "Future Ironbound equipment preview. Crafting is unavailable until the iron supply arrives."
         },
         "pt-BR": {
-          "name": "Royal Sword de Ferro",
+          "name": "Espada Real de Ferro",
           "description": "Prévia de equipamento de ferro. Fabricação indisponível até a chegada da cadeia de ferro."
         }
       }
@@ -5687,7 +6297,7 @@
           "description": "Future Ironbound equipment preview. Crafting is unavailable until the iron supply arrives."
         },
         "pt-BR": {
-          "name": "Royal Greatsword de Ferro",
+          "name": "Montante Real de Ferro",
           "description": "Prévia de equipamento de ferro. Fabricação indisponível até a chegada da cadeia de ferro."
         }
       }
@@ -5736,7 +6346,7 @@
           "description": "Future Ironbound equipment preview. Crafting is unavailable until the iron supply arrives."
         },
         "pt-BR": {
-          "name": "Royal Dagger de Ferro",
+          "name": "Adaga Real de Ferro",
           "description": "Prévia de equipamento de ferro. Fabricação indisponível até a chegada da cadeia de ferro."
         }
       }
@@ -5778,7 +6388,7 @@
           "description": "Future Ironbound equipment preview. Crafting is unavailable until the iron supply arrives."
         },
         "pt-BR": {
-          "name": "Elite Crimson Bow de Ferro",
+          "name": "Arco Carmesim de Elite de Ferro",
           "description": "Prévia de equipamento de ferro. Fabricação indisponível até a chegada da cadeia de ferro."
         }
       }
@@ -5820,7 +6430,7 @@
           "description": "Future Ironbound equipment preview. Crafting is unavailable until the iron supply arrives."
         },
         "pt-BR": {
-          "name": "Ancient Dark Wizzard's Staff de Ferro",
+          "name": "Cajado Ancestral do Mago Negro de Ferro",
           "description": "Prévia de equipamento de ferro. Fabricação indisponível até a chegada da cadeia de ferro."
         }
       }
@@ -5867,7 +6477,7 @@
           "description": "Future Ironbound equipment preview. Crafting is unavailable until the iron supply arrives."
         },
         "pt-BR": {
-          "name": "Runebound Rod de Ferro",
+          "name": "Varinha Rúnica de Ferro",
           "description": "Prévia de equipamento de ferro. Fabricação indisponível até a chegada da cadeia de ferro."
         }
       }
@@ -5910,7 +6520,7 @@
           "description": "Future Ironbound equipment preview. Crafting is unavailable until the iron supply arrives."
         },
         "pt-BR": {
-          "name": "Royal Shield de Ferro",
+          "name": "Escudo Real de Ferro",
           "description": "Prévia de equipamento de ferro. Fabricação indisponível até a chegada da cadeia de ferro."
         }
       }
@@ -5953,7 +6563,7 @@
           "description": "Future Ironbound equipment preview. Crafting is unavailable until the iron supply arrives."
         },
         "pt-BR": {
-          "name": "Violet Rune de Ferro",
+          "name": "Runa Violeta de Ferro",
           "description": "Prévia de equipamento de ferro. Fabricação indisponível até a chegada da cadeia de ferro."
         }
       }
@@ -5972,7 +6582,12 @@
         "future_crafting",
         "future_recipes"
       ],
-      "description": "Fresh wild blueberries, gathered for cooking and sweet recipes."
+      "description": "Fresh wild blueberries, gathered for cooking and sweet recipes.",
+      "locales": {
+        "pt-BR": {
+          "name": "Mirtilos Silvestres"
+        }
+      }
     },
     {
       "id": "mat_wheat",
@@ -5986,7 +6601,12 @@
         "future_crafting",
         "future_recipes"
       ],
-      "description": "Golden wheat grains used to prepare staple foods."
+      "description": "Golden wheat grains used to prepare staple foods.",
+      "locales": {
+        "pt-BR": {
+          "name": "Trigo"
+        }
+      }
     },
     {
       "id": "mat_cooking_oil",
@@ -6000,7 +6620,12 @@
         "future_crafting",
         "future_recipes"
       ],
-      "description": "Cooking oil used to fry and prepare recipes."
+      "description": "Cooking oil used to fry and prepare recipes.",
+      "locales": {
+        "pt-BR": {
+          "name": "Óleo de Cozinha"
+        }
+      }
     },
     {
       "id": "mat_milk",
@@ -6014,7 +6639,12 @@
         "future_crafting",
         "future_recipes"
       ],
-      "description": "Fresh milk used in several cooking recipes."
+      "description": "Fresh milk used in several cooking recipes.",
+      "locales": {
+        "pt-BR": {
+          "name": "Leite"
+        }
+      }
     },
     {
       "id": "mat_sugar",
@@ -6028,7 +6658,12 @@
         "future_crafting",
         "future_recipes"
       ],
-      "description": "Refined sugar for sweet dishes and preserves."
+      "description": "Refined sugar for sweet dishes and preserves.",
+      "locales": {
+        "pt-BR": {
+          "name": "Açúcar"
+        }
+      }
     },
     {
       "id": "mat_carrot",
@@ -6042,7 +6677,12 @@
         "future_crafting",
         "future_recipes"
       ],
-      "description": "A crisp carrot harvested for cooking."
+      "description": "A crisp carrot harvested for cooking.",
+      "locales": {
+        "pt-BR": {
+          "name": "Cenoura"
+        }
+      }
     },
     {
       "id": "mat_cabbage",
@@ -6056,7 +6696,12 @@
         "future_crafting",
         "future_recipes"
       ],
-      "description": "A fresh cabbage used in hearty meals."
+      "description": "A fresh cabbage used in hearty meals.",
+      "locales": {
+        "pt-BR": {
+          "name": "Repolho"
+        }
+      }
     },
     {
       "id": "mat_herbs",
@@ -6070,7 +6715,12 @@
         "future_crafting",
         "future_recipes"
       ],
-      "description": "Aromatic herbs used to season food and prepare infusions."
+      "description": "Aromatic herbs used to season food and prepare infusions.",
+      "locales": {
+        "pt-BR": {
+          "name": "Ervas"
+        }
+      }
     },
     {
       "id": "mat_honeycomb",
@@ -6084,7 +6734,12 @@
         "future_crafting",
         "future_recipes"
       ],
-      "description": "A honey-filled comb gathered from a hive."
+      "description": "A honey-filled comb gathered from a hive.",
+      "locales": {
+        "pt-BR": {
+          "name": "Favo de Mel"
+        }
+      }
     },
     {
       "id": "mat_meat",
@@ -6098,7 +6753,12 @@
         "future_crafting",
         "future_recipes"
       ],
-      "description": "A hearty cut of meat, ready to be cooked into a filling meal."
+      "description": "A hearty cut of meat, ready to be cooked into a filling meal.",
+      "locales": {
+        "pt-BR": {
+          "name": "Carne"
+        }
+      }
     },
     {
       "id": "quest_spring_flask",
@@ -6111,7 +6771,12 @@
       "usableFor": [
         "quest_objective"
       ],
-      "description": "A sealed flask of spring water collected for a quest."
+      "description": "A sealed flask of spring water collected for a quest.",
+      "locales": {
+        "pt-BR": {
+          "name": "Frasco da Nascente"
+        }
+      }
     },
     {
       "id": "quest_field_sample",
@@ -6124,7 +6789,12 @@
       "usableFor": [
         "quest_objective"
       ],
-      "description": "A field sample preserved for delivery and research."
+      "description": "A field sample preserved for delivery and research.",
+      "locales": {
+        "pt-BR": {
+          "name": "Amostra do Campo"
+        }
+      }
     },
     {
       "id": "mat_bronze_ore",
@@ -6413,7 +7083,7 @@
           "description": "A shared crafting material."
         },
         "pt-BR": {
-          "name": "Fio de seda",
+          "name": "Fio de Seda",
           "description": "Material compartilhado de fabricação."
         }
       }
@@ -6474,7 +7144,7 @@
           "description": "Future crafting material. No source is available yet."
         },
         "pt-BR": {
-          "name": "Lingote de ferro",
+          "name": "Lingote de Ferro",
           "description": "Material de fabricação futura. Ainda sem fonte disponível."
         }
       }
@@ -6506,8 +7176,8 @@
           "description": "The essence of a Slime. It is made for headgear and makes you take 8% less magic damage, but 5% more melee damage."
         },
         "pt-BR": {
-          "name": "Slime Essence",
-          "description": "A essência de Slime. É feita para elmos e faz você receber 8% menos dano mágico, mas 5% mais dano corpo a corpo."
+          "name": "Essência do Slime",
+          "description": "Essência do Slime. É feita para elmos e faz você receber 8% menos dano mágico, mas 5% mais dano corpo a corpo."
         }
       }
     },
@@ -6535,8 +7205,8 @@
           "description": "The essence of a Field Bat. It is made for shoes and gives +6 Move Speed."
         },
         "pt-BR": {
-          "name": "Field Bat Essence",
-          "description": "A essência de Field Bat. É feita para botas e dá +6 de velocidade."
+          "name": "Essência do Morcego do Campo",
+          "description": "Essência do Morcego do Campo. É feita para botas e dá +6 de velocidade."
         }
       }
     },
@@ -6565,8 +7235,8 @@
           "description": "The essence of a Mutant Bee. It is made for weapons and grants the Sting skill at level 1 of 3."
         },
         "pt-BR": {
-          "name": "Mutant Bee Essence",
-          "description": "A essência de Mutant Bee. É feita para armas e dá a skill Sting no nível 1 de 3."
+          "name": "Essência da Abelha Mutante",
+          "description": "Essência da Abelha Mutante. É feita para armas e dá a skill Ferroada no nível 1 de 3."
         }
       }
     },
@@ -6597,8 +7267,8 @@
           "description": "The essence of a Thornsprout. It is made for body armor and keeps you from being pushed or pulled, but gives -8 Move Speed."
         },
         "pt-BR": {
-          "name": "Thornsprout Essence",
-          "description": "A essência de Thornsprout. É feita para armaduras e impede que empurrem ou puxem você, mas tira 8 de velocidade."
+          "name": "Essência do Broto Espinhento",
+          "description": "Essência do Broto Espinhento. É feita para armaduras e impede que empurrem ou puxem você, mas tira 8 de velocidade."
         }
       }
     },
@@ -6626,8 +7296,8 @@
           "description": "The essence of a Mudcrawler. It is made for shoes and halves the speed you lose to slows."
         },
         "pt-BR": {
-          "name": "Mudcrawler Essence",
-          "description": "A essência de Mudcrawler. É feita para botas e reduz pela metade a velocidade que você perde com lentidão."
+          "name": "Essência do Rastejador da Lama",
+          "description": "Essência do Rastejador da Lama. É feita para botas e reduz pela metade a velocidade que você perde com lentidão."
         }
       }
     },
@@ -6656,8 +7326,8 @@
           "description": "The essence of a Dire Wolf. It is made for weapons and grants the Enraged Strike skill at level 1 of 3."
         },
         "pt-BR": {
-          "name": "Dire Wolf Essence",
-          "description": "A essência de Dire Wolf. É feita para armas e dá a skill Enraged Strike no nível 1 de 3."
+          "name": "Essência do Lobo Atroz",
+          "description": "Essência do Lobo Atroz. É feita para armas e dá a skill Golpe Furioso no nível 1 de 3."
         }
       }
     },
@@ -6687,8 +7357,8 @@
           "description": "The essence of a Gravelhorn. It is made for shields and makes you take 8% less melee and ranged damage, but 5% more magic damage."
         },
         "pt-BR": {
-          "name": "Gravelhorn Essence",
-          "description": "A essência de Gravelhorn. É feita para escudos e faz você receber 8% menos dano físico, de perto e de longe, mas 5% mais dano mágico."
+          "name": "Essência do Chifre de Pedra",
+          "description": "Essência do Chifre de Pedra. É feita para escudos e faz você receber 8% menos dano físico, de perto e de longe, mas 5% mais dano mágico."
         }
       }
     },
@@ -6717,8 +7387,8 @@
           "description": "The essence of a Mudflat Crocodile. It is made for weapons and gives +20 ATK and -10 Attack Speed."
         },
         "pt-BR": {
-          "name": "Mudflat Crocodile Essence",
-          "description": "A essência de Mudflat Crocodile. É feita para armas e dá +20 de ATK e -10 de velocidade de ataque."
+          "name": "Essência do Crocodilo do Mangue",
+          "description": "Essência do Crocodilo do Mangue. É feita para armas e dá +20 de ATK e -10 de velocidade de ataque."
         }
       }
     },
@@ -6746,8 +7416,8 @@
           "description": "The essence of a Sand Scorpion. It is made for body armor and gives +6 DEF."
         },
         "pt-BR": {
-          "name": "Sand Scorpion Essence",
-          "description": "A essência de Sand Scorpion. É feita para armaduras e dá +6 de DEF."
+          "name": "Essência do Escorpião da Areia",
+          "description": "Essência do Escorpião da Areia. É feita para armaduras e dá +6 de DEF."
         }
       }
     },
@@ -6775,8 +7445,8 @@
           "description": "The essence of a Ridgebreaker. It is made for body armor and makes you take 6% less melee damage."
         },
         "pt-BR": {
-          "name": "Ridgebreaker Essence",
-          "description": "A essência de Ridgebreaker. É feita para armaduras e faz você receber 6% menos dano corpo a corpo."
+          "name": "Essência do Quebra-Serras",
+          "description": "Essência do Quebra-Serras. É feita para armaduras e faz você receber 6% menos dano corpo a corpo."
         }
       }
     },
@@ -6807,8 +7477,8 @@
           "description": "The essence of a Saltfang Crab. It is made for shields and gives +6 DEF, and you take 20% less Fire damage."
         },
         "pt-BR": {
-          "name": "Saltfang Crab Essence",
-          "description": "A essência de Saltfang Crab. É feita para escudos e dá +6 de DEF, e você recebe 20% menos dano de Fogo."
+          "name": "Essência do Caranguejo Presa de Sal",
+          "description": "Essência do Caranguejo Presa de Sal. É feita para escudos e dá +6 de DEF, e você recebe 20% menos dano de Fogo."
         }
       }
     },
@@ -6837,8 +7507,8 @@
           "description": "The essence of a Needleback Stalker. It is made for headgear and grants the Spines skill at level 1 of 3."
         },
         "pt-BR": {
-          "name": "Needleback Stalker Essence",
-          "description": "A essência de Needleback Stalker. É feita para elmos e dá a skill Spines no nível 1 de 3."
+          "name": "Essência do Espreitador Espinhento",
+          "description": "Essência do Espreitador Espinhento. É feita para elmos e dá a skill Espinhos no nível 1 de 3."
         }
       }
     },
@@ -6867,8 +7537,8 @@
           "description": "The essence of a Giant Spider. It is made for body armor and grants the Silk Snare skill at level 1."
         },
         "pt-BR": {
-          "name": "Giant Spider Essence",
-          "description": "A essência de Giant Spider. É feita para armaduras e dá a skill Silk Snare no nível 1."
+          "name": "Essência da Aranha Gigante",
+          "description": "Essência da Aranha Gigante. É feita para armaduras e dá a skill Laço de Seda no nível 1."
         }
       }
     },
@@ -6897,8 +7567,8 @@
           "description": "The essence of a Venom Viper. It is made for shields and grants the Greater Poison skill at level 1."
         },
         "pt-BR": {
-          "name": "Venom Viper Essence",
-          "description": "A essência de Venom Viper. É feita para escudos e dá a skill Greater Poison no nível 1."
+          "name": "Essência da Víbora Venenosa",
+          "description": "Essência da Víbora Venenosa. É feita para escudos e dá a skill Veneno Maior no nível 1."
         }
       }
     },
@@ -6927,8 +7597,8 @@
           "description": "The essence of a Bandit. It is made for shoes and grants the Pickpocket skill at level 1."
         },
         "pt-BR": {
-          "name": "Bandit Essence",
-          "description": "A essência de Bandit. É feita para botas e dá a skill Pickpocket no nível 1."
+          "name": "Essência do Bandido",
+          "description": "Essência do Bandido. É feita para botas e dá a skill Mão Leve no nível 1."
         }
       }
     },
@@ -6957,8 +7627,8 @@
           "description": "The essence of a Giant Carapanã. It is made for weapons and grants the Lifesteal skill at level 1."
         },
         "pt-BR": {
-          "name": "Giant Carapanã Essence",
-          "description": "A essência de Giant Carapanã. É feita para armas e dá a skill Lifesteal no nível 1."
+          "name": "Essência do Carapanã Gigante",
+          "description": "Essência do Carapanã Gigante. É feita para armas e dá a skill Roubo de Vida no nível 1."
         }
       }
     },
@@ -6987,8 +7657,8 @@
           "description": "The essence of a Rootbound Brute. It is made for headgear and grants the Rage skill at level 1."
         },
         "pt-BR": {
-          "name": "Rootbound Brute Essence",
-          "description": "A essência de Rootbound Brute. É feita para elmos e dá a skill Rage no nível 1."
+          "name": "Essência do Brutamontes de Raízes",
+          "description": "Essência do Brutamontes de Raízes. É feita para elmos e dá a skill Fúria no nível 1."
         }
       }
     },
@@ -7017,8 +7687,8 @@
           "description": "The essence of a Unicorn. It is made for weapons and grants the Channel skill at level 1."
         },
         "pt-BR": {
-          "name": "Unicorn Essence",
-          "description": "A essência de Unicorn. É feita para armas e dá a skill Channel no nível 1."
+          "name": "Essência do Unicórnio",
+          "description": "Essência do Unicórnio. É feita para armas e dá a skill Canalização no nível 1."
         }
       }
     },
@@ -7046,8 +7716,8 @@
           "description": "The essence of a Kwaiouá Ranger. It is made for headgear and gives your ranged attacks and skills 1 more tile of range."
         },
         "pt-BR": {
-          "name": "Kwaiouá Ranger Essence",
-          "description": "A essência de Kwaiouá Ranger. É feita para elmos e dá 1 célula a mais de alcance aos seus ataques e skills à distância."
+          "name": "Essência do Patrulheiro Kwaiouá",
+          "description": "Essência do Patrulheiro Kwaiouá. É feita para elmos e dá 1 célula a mais de alcance aos seus ataques e skills à distância."
         }
       }
     },
@@ -7075,8 +7745,8 @@
           "description": "The essence of a Giant Mantis. It is made for shoes and gives +8 Evasion."
         },
         "pt-BR": {
-          "name": "Giant Mantis Essence",
-          "description": "A essência de Giant Mantis. É feita para botas e dá +8 de evasão."
+          "name": "Essência do Louva-a-Deus Gigante",
+          "description": "Essência do Louva-a-Deus Gigante. É feita para botas e dá +8 de evasão."
         }
       }
     },
@@ -7105,8 +7775,8 @@
           "description": "The essence of a Flaming Treant. It is made for weapons and grants the Flaming Pound skill at level 1."
         },
         "pt-BR": {
-          "name": "Flaming Treant Essence",
-          "description": "A essência de Flaming Treant. É feita para armas e dá a skill Flaming Pound no nível 1."
+          "name": "Essência do Treant Flamejante",
+          "description": "Essência do Treant Flamejante. É feita para armas e dá a skill Pancada Flamejante no nível 1."
         }
       }
     },
@@ -7135,8 +7805,8 @@
           "description": "The essence of a Moonleaf Arcanist. It is made for headgear and grants the Moonhush skill at level 3."
         },
         "pt-BR": {
-          "name": "Moonleaf Arcanist Essence",
-          "description": "A essência de Moonleaf Arcanist. É feita para elmos e dá a skill Moonhush no nível 3."
+          "name": "Essência do Arcanista Folha da Lua",
+          "description": "Essência do Arcanista Folha da Lua. É feita para elmos e dá a skill Silêncio Lunar no nível 3."
         }
       }
     },
@@ -7165,8 +7835,8 @@
           "description": "The essence of an Arcane Wisp. It is made for runes and grants the Magic Reflection skill at level 3."
         },
         "pt-BR": {
-          "name": "Arcane Wisp Essence",
-          "description": "A essência de Arcane Wisp. É feita para runas e dá a skill Magic Reflection no nível 3."
+          "name": "Essência do Fogo-Fátuo Arcano",
+          "description": "Essência do Fogo-Fátuo Arcano. É feita para runas e dá a skill Reflexão Mágica no nível 3."
         }
       }
     },
@@ -7195,8 +7865,8 @@
           "description": "The essence of a Sacred Forest Guardian. It is made for weapons and grants the Opening Spear skill at level 2."
         },
         "pt-BR": {
-          "name": "Sacred Forest Guardian Essence",
-          "description": "A essência de Sacred Forest Guardian. É feita para armas e dá a skill Opening Spear no nível 2."
+          "name": "Essência do Guardião da Floresta Sagrada",
+          "description": "Essência do Guardião da Floresta Sagrada. É feita para armas e dá a skill Lança de Abertura no nível 2."
         }
       }
     },
@@ -7227,8 +7897,8 @@
           "description": "The essence of an Aramaian Warden. It is made for body armor and gives +10 DEF and reveals invisible foes right next to you."
         },
         "pt-BR": {
-          "name": "Aramaian Warden Essence",
-          "description": "A essência de Aramaian Warden. É feita para armaduras e dá +10 de DEF e revela inimigos invisíveis colados em você."
+          "name": "Essência do Vigia de Aramaia",
+          "description": "Essência do Vigia de Aramaia. É feita para armaduras e dá +10 de DEF e revela inimigos invisíveis colados em você."
         }
       }
     },
@@ -7257,8 +7927,8 @@
           "description": "The essence of a Ruins Guardian. It is made for shields and grants the Ground Slam skill at level 1."
         },
         "pt-BR": {
-          "name": "Ruins Guardian Essence",
-          "description": "A essência de Ruins Guardian. É feita para escudos e dá a skill Ground Slam no nível 1."
+          "name": "Essência do Guardião das Ruínas",
+          "description": "Essência do Guardião das Ruínas. É feita para escudos e dá a skill Pancada no Chão no nível 1."
         }
       }
     },
@@ -7287,8 +7957,8 @@
           "description": "The essence of a Bone Knight. It is made for body armor and grants the Regenerate skill at level 2."
         },
         "pt-BR": {
-          "name": "Bone Knight Essence",
-          "description": "A essência de Bone Knight. É feita para armaduras e dá a skill Regenerate no nível 2."
+          "name": "Essência do Cavaleiro de Ossos",
+          "description": "Essência do Cavaleiro de Ossos. É feita para armaduras e dá a skill Regeneração no nível 2."
         }
       }
     },
@@ -7317,8 +7987,8 @@
           "description": "The essence of a Broken Sentinel. It is made for shields and grants the Physical Reflection skill at level 1."
         },
         "pt-BR": {
-          "name": "Broken Sentinel Essence",
-          "description": "A essência de Broken Sentinel. É feita para escudos e dá a skill Physical Reflection no nível 1."
+          "name": "Essência da Sentinela Partida",
+          "description": "Essência da Sentinela Partida. É feita para escudos e dá a skill Reflexão Física no nível 1."
         }
       }
     },
@@ -7347,8 +8017,8 @@
           "description": "The essence of a Wailing Wraith. It is made for runes and grants the Ice Bolt skill at level 1."
         },
         "pt-BR": {
-          "name": "Wailing Wraith Essence",
-          "description": "A essência de Wailing Wraith. É feita para runas e dá a skill Ice Bolt no nível 1."
+          "name": "Essência do Espectro Lamentoso",
+          "description": "Essência do Espectro Lamentoso. É feita para runas e dá a skill Raio de Gelo no nível 1."
         }
       }
     }

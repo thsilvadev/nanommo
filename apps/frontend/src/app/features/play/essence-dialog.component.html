@@ -9,13 +9,13 @@
       @if (piece(); as row) {
         <div class="chosen"><img [src]="catalog.itemIcon(row.itemId)" [appEssenceGlow]="row.instanceData" [glowItem]="row.itemId" alt=""><strong [class]="catalog.itemTitleClass(row.itemId, row.instanceData)">{{name(row)}}</strong></div>
         <p class="warning" role="alert">{{say('The essence will be bound to this piece. Later, you can only separate them by losing one of the two.')}}</p>
-        @if (error()) { <p class="refusal" role="alert">{{error()}}</p> }
+        @if (error()) { <p class="refusal" role="alert">{{locale.t(error())}}</p> }
         <div class="actions">
           <button type="button" class="back" [disabled]="busy()" (click)="pick(null)">{{say('Pick another piece')}}</button>
           <button type="button" class="final" [disabled]="busy()" (click)="confirm()">{{say(busy() ? 'One moment...' : 'Use essence')}}</button>
         </div>
       } @else {
-        @if (error()) { <p class="refusal" role="alert">{{error()}}</p> }
+        @if (error()) { <p class="refusal" role="alert">{{locale.t(error())}}</p> }
         @if (anyFits()) { <h3>{{say('Which piece will take it?')}}</h3> }
         @else { <p class="none">{{say("No piece in your bag can take this essence. T1 gear can't, and worn gear has to come off first.")}}</p> }
         <div class="pieces">

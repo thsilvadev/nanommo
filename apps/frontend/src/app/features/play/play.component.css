@@ -220,14 +220,15 @@
   }
   .main-tabs button,
   .top-actions button {
-    padding: 9px 10px;
-    font-size: 24px;
+    padding: 9px 7px;
+    font-size: 13px;
+    white-space: nowrap;
   }
   .top-character {
-    min-width: 235px;
+    min-width: 0;
   }
   .game-board {
-    grid-template-columns: 300px minmax(650px, 1fr) 360px;
+    grid-template-columns: 300px minmax(560px, 1fr) 320px;
   }
 }
 @media (max-width: 899px) {

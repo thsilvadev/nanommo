@@ -88,7 +88,8 @@ export class MarketService implements OnModuleInit, OnModuleDestroy {
   async searchListings(filters: { query?: string; type?: string; tier?: string; minPrice?: string; maxPrice?: string; sort?: string; page?: string; pageSize?: string; sellerCharacterId?: string }): Promise<any> {
     const seller = filters.sellerCharacterId === undefined || filters.sellerCharacterId === '' ? null : String(filters.sellerCharacterId);
     if (seller !== null && !isUUID(seller)) throw new BadRequestException('INVALID_SELLER');
-    const query = String(filters.query ?? '').trim().toLocaleLowerCase();
+    const plain = (text: unknown) => String(text ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+    const query = plain(filters.query).trim();
     const type = String(filters.type ?? '').trim();
     const tier = filters.tier === undefined || filters.tier === '' ? null : Number(filters.tier);
     const minPrice = filters.minPrice === undefined || filters.minPrice === '' ? null : Number(filters.minPrice);
@@ -105,7 +106,8 @@ export class MarketService implements OnModuleInit, OnModuleDestroy {
       if (order.expiresAt.getTime() <= Date.now() || Number(order.escrowedItemQuantity ?? 0) <= 0) return false;
       const item = this.dataService.getItemById(order.itemId);
       if (!item) return false;
-      if (query && !String(item.name ?? order.itemId).toLocaleLowerCase().includes(query)) return false;
+      // In whichever language the player reads the names.
+      if (query && ![item.name ?? order.itemId, item.locales?.['pt-BR']?.name].some((name) => plain(name).includes(query))) return false;
       if (type && String(item.type ?? '') !== type) return false;
       if (tier !== null && Number(item.tier ?? 0) !== tier) return false;
       if (minPrice !== null && (!Number.isFinite(minPrice) || order.pricePerUnit < minPrice)) return false;
@@ -255,12 +257,12 @@ export class MarketService implements OnModuleInit, OnModuleDestroy {
       this.logger.warn('Market mail arrival event failed: ' + (error instanceof Error ? error.message : String(error)));
     }
     try {
-      const itemName = String(this.dataService.getItemById(deal.itemId)?.name ?? deal.itemId);
+      const item: any = this.dataService.getItemById(deal.itemId), itemName = String(item?.name ?? deal.itemId);
       for (let index = 0; index < Math.max(1, Number(deal.quantity ?? 1)); index++) {
         await this.notifications.publish(deal.sellerCharacterId, {
           kind: 'market_sale', target: 'inbox',
           title: { 'pt-BR': 'Item vendido no Mercado!', 'en-US': 'Item sold on the Market!' },
-          body: { 'pt-BR': `${itemName} foi vendido. Confira sua Caixa de Correio.`, 'en-US': `${itemName} was sold. Check your Mailbox.` },
+          body: { 'pt-BR': `Alguém comprou ${item?.locales?.['pt-BR']?.name ?? itemName}. Confira sua Caixa de Correio.`, 'en-US': `${itemName} was sold. Check your Mailbox.` },
           data: { itemId: deal.itemId, mailTarget: 'inbox', saleIndex: index },
         });
       }

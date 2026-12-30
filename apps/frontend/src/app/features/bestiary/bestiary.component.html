@@ -1,0 +1,90 @@
+<div class="covil">
+  <header>
+    <div>
+      <h1>{{ locale.t('Bestiary') }}</h1>
+      @if (loaded()) { <p>{{ locale.fill('{n} of {total} creatures found', { n: known().length, total: total() }) }}</p> }
+    </div>
+    <label class="find">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="7" /><path d="m15.5 15.5 6 6" /></svg>
+      <input type="search" autocomplete="off" [value]="term()" (input)="search($any($event.target).value)" [attr.aria-label]="locale.t('Search for a monster or an item...')" [placeholder]="locale.t('Search for a monster or an item...')">
+    </label>
+  </header>
+
+  @if (open(); as m) {
+    <article class="page">
+      <button type="button" class="link back" (click)="close()">← {{ locale.t('All creatures') }}</button>
+      <h2>{{ m.name }}</h2>
+      <div class="columns">
+        <div>
+          <div class="scene" [style.--sky]="scene(m).sky" [style.--far]="scene(m).far" [style.--ground]="scene(m).ground">
+            <i class="sky"></i><i class="far"></i><i class="ground"></i>
+            <span class="level">{{ locale.fill('Level {n}', { n: m.level }) }}</span>
+            @if (character(m.id); as look) {
+              <app-character-viewer class="model" [sex]="look.sex" [heightCm]="look.heightCm" [appearance]="$any(look.appearance)" [equipment]="$any(look.equipment)" [mainHandType]="$any(look.mainHandType ?? null)" framing="full" [animation]="standing" />
+            } @else if (manifestReady()) {
+              <app-monster-viewer class="model" [monsterId]="m.id" [animation]="standingMonster" />
+            }
+          </div>
+          @if (m.monster.lore) { <p class="lore">{{ m.monster.lore }}</p> }
+        </div>
+
+        <div class="boxes">
+          <section class="box" [class.locked]="m.kills < need.maps">
+            <h3>{{ locale.t('Where it lives') }}<span>{{ m.kills < need.maps ? missing(m, need.maps) : m.kills < need.chances ? locale.t('chance to appear at 5 kills') : locale.t('chance to appear') }}</span></h3>
+            @if (m.kills < need.maps) { <b class="unknown" [attr.aria-label]="locale.t('Unknown')">????</b> }
+            @else { <ul class="rows" [class.two]="m.places.length > 4">
+              @for (place of m.places; track place.mapId) { <li><span>{{ place.name }}</span>@if (m.kills >= need.chances) { <b>{{ percent(place.percent) }}</b> }</li> }
+              @empty { <li>{{ locale.t('Nowhere on the map right now.') }}</li> }
+            </ul> }
+          </section>
+
+          <section class="box" [class.locked]="m.kills < need.nature">
+            <h3>{{ locale.t('Nature') }}@if (m.kills < need.nature) { <span>{{ missing(m, need.nature) }}</span> }</h3>
+            @if (m.kills < need.nature) { <b class="unknown" [attr.aria-label]="locale.t('Unknown')">????</b> }
+            @else { <p class="nature">
+              <span><img [src]="'/assets/ui/elements/' + m.monster.element + '.svg'" alt="" width="24" height="24">{{ element(m) }}</span>
+              <span>@if (m.monster.isAggressive) { <i class="anger" aria-hidden="true">💢</i> }{{ locale.t(m.monster.isAggressive ? 'Aggressive' : 'Not aggressive') }}</span>
+            </p> }
+          </section>
+
+          <section class="box" [class.locked]="m.kills < need.stats">
+            <h3>{{ locale.t('Attributes and skills') }}@if (m.kills < need.stats) { <span>{{ missing(m, need.stats) }}</span> }</h3>
+            @if (m.kills < need.stats) { <b class="unknown" [attr.aria-label]="locale.t('Unknown')">????</b> }
+            @else {
+              <dl class="stats">@for (stat of stats(m); track stat.label) { <div [class.wide]="stat.sentence"><dt>{{ stat.sentence ? locale.t(stat.label) : stat.label }}</dt><dd>{{ locale.decimal(stat.value) }}</dd></div> }</dl>
+              <ul class="skills">
+                @for (skill of skills(m); track skill.id) { <li><img [src]="'/assets/ui/skill-icons/' + skill.id + '.svg'" alt="" width="34" height="34"><div><strong>{{ skill.name }}</strong><small>{{ skillText(skill) }}</small></div></li> }
+                @empty { <li>{{ locale.t('No skills: only its basic attack.') }}</li> }
+              </ul>
+            }
+          </section>
+        </div>
+
+        <section class="box drops-box" [class.locked]="m.kills < need.drops">
+          <h3>{{ locale.t('What it drops') }}<span>{{ m.kills < need.drops ? missing(m, need.drops) : m.kills < need.chances ? locale.t('chances at 5 kills') : locale.t('chance per kill') }}</span></h3>
+          @if (m.kills < need.drops) { <b class="unknown" [attr.aria-label]="locale.t('Unknown')">????</b> }
+          @else { <ul class="drops">
+            @for (drop of m.drops; track drop.itemId) { <li><img [src]="dropIcon(drop.itemId)" alt="" width="30" height="30"><span [class]="catalog.itemTitleClass(drop.itemId)">{{ drop.name }}</span>@if (m.kills >= need.chances) { <b>{{ percent(drop.percent) }}</b> }</li> }
+          </ul> }
+        </section>
+      </div>
+    </article>
+  } @else if (error()) {
+    <p class="none" role="alert">{{ locale.t('Unable to load the Bestiary.') }} <button type="button" class="link" (click)="load()">{{ locale.t('Try again') }}</button></p>
+  } @else if (loaded()) {
+    <div class="cards">
+      @for (m of found(); track m.id) {
+        <button type="button" class="card" (click)="show(m.id)">
+          <div class="scene" [style.--sky]="scene(m).sky" [style.--far]="scene(m).far" [style.--ground]="scene(m).ground">
+            <i class="sky"></i><i class="far"></i><i class="ground"></i>
+            @if (pictures.url(m.id); as src) { <img class="picture" [class.bust]="character(m.id)" [src]="src" alt=""> }
+          </div>
+          <span class="about"><strong>{{ m.name }}</strong><small>{{ about(m) }}</small>
+            <span class="pips" aria-hidden="true">@for (step of steps; track step) { <i [class.on]="m.kills >= step"></i> }</span></span>
+        </button>
+      } @empty {
+        <p class="none">{{ locale.t(known().length ? 'No monster you know has that name or drops that item.' : 'You have not fought any monster yet. Go hunting and they show up here.') }}</p>
+      }
+    </div>
+  }
+</div>

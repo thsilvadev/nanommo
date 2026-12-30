@@ -27,7 +27,7 @@ const REFUSALS: Record<string, string> = {
     @if (locked()) { <p class="hint">{{say('The stone only takes you to towns you have been to. The first time, you have to walk there.')}}</p> }
     @if (inParty() && !missing() && canGo()) { <p class="warning">{{say('The stone takes one person at a time: if you go, you leave your party.')}}</p> }
     @if (missing() && canGo()) { <p class="refusal">{{say('You are {n} gold short.', { n: locale.formatNumber(missing()) })}}</p> }
-    @if (error()) { <p class="refusal" role="alert">{{error()}}</p> }
+    @if (error()) { <p class="refusal" role="alert">{{locale.t(error())}}</p> }
   `,
   styles: [`
     :host { display: grid; gap: 8px; margin: 8px 0; }

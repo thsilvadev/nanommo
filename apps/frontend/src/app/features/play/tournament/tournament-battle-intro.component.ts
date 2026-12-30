@@ -1,4 +1,5 @@
-import { ChangeDetectionStrategy, Component, Input, OnChanges, SimpleChanges } from '@angular/core';
+import { ChangeDetectionStrategy, Component, Input, OnChanges, SimpleChanges, inject } from '@angular/core';
+import { LocaleService } from '../../../core/locale.service';
 
 @Component({
   selector: 'app-tournament-battle-intro',
@@ -7,7 +8,7 @@ import { ChangeDetectionStrategy, Component, Input, OnChanges, SimpleChanges } f
   template: `
     @if (delay !== null) {
       <div class="curtain" [style.animation-delay.ms]="delay" aria-hidden="true"></div>
-      <strong [style.animation-delay.ms]="2400 + delay" (animationend)="finish()">Battle!</strong>
+      <strong [style.animation-delay.ms]="2400 + delay" (animationend)="finish()">{{ locale.t('Battle!') }}</strong>
     }
   `,
   styles: [`
@@ -23,6 +24,7 @@ import { ChangeDetectionStrategy, Component, Input, OnChanges, SimpleChanges } f
   `],
 })
 export class TournamentBattleIntroComponent implements OnChanges {
+  protected readonly locale = inject(LocaleService);
   @Input({ required: true }) startedAt!: string;
   @Input({ required: true }) serverNow!: string;
   protected delay: number | null = null;

@@ -18,7 +18,7 @@
       </button>
     </div>
   </header>
-  <p class="error" *ngIf="error" role="alert">{{error}}</p>
+  <p class="error" *ngIf="error" role="alert">{{locale.t(error)}}</p>
   @let alerts = unavailableGambitRows();
   <nav class="sub-tabs" role="tablist" [attr.aria-label]="locale.t('Battle Setup')">
     <button type="button" role="tab" [attr.aria-selected]="sub === 'gear'" (click)="sub = 'gear'">{{locale.t('Gear')}}</button>
@@ -197,5 +197,5 @@
   }
 </section>
 } @else if (error) {
-  <p class="error" role="alert">{{error}}</p>
+  <p class="error" role="alert">{{locale.t(error)}}</p>
 }

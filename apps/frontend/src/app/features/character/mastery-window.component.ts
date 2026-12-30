@@ -42,7 +42,7 @@ const WEAPONS = [['sword', 'Sword'], ['greatsword', 'Greatsword'], ['dagger', 'D
             </div>
           }
         </div>
-        @if (error()) { <p class="error" role="alert">{{ error() }}</p> }
+        @if (error()) { <p class="error" role="alert">{{locale.t(error())}}</p> }
         <div class="actions">
           <button type="button" class="reset" [disabled]="saving() || !hasDraft()" (click)="reset()">{{ locale.t('Reset') }}</button>
           <button type="button" class="apply" [disabled]="saving() || !hasDraft()" (click)="apply()">{{ locale.t(saving() ? 'Applying…' : 'Apply') }}</button>

@@ -56,7 +56,7 @@ export class SharedBattlePanelComponent {
   actorName(id:string): string {
     const actors=this.party.battle()?.snapshot.actors??[],actor=actors.find(value=>value.id===id);
     if(!actor)return servantLabel(this.party.battle()?.log.events,id,owner=>this.party.members().find(m=>m.characterId===owner)?.name??this.actorName(owner),this.catalog,this.locale)??id;
-    const name=actor.name??actor.snapshot.name??((actor.monsterId??actor.definitionId)?this.catalog.monster(actor.monsterId??actor.definitionId??'')?.name:null)??id;
+    const name=actor.kind==='monster'&&this.catalog.monster(actor.monsterId??actor.definitionId??'')?.name||(actor.name??actor.snapshot.name??((actor.monsterId??actor.definitionId)?this.catalog.monster(actor.monsterId??actor.definitionId??'')?.name:null)??id);
     const number=actors.filter(value=>value.team===actor.team).findIndex(value=>value.id===id)+1;
     return `${name} #${number}`;
   }

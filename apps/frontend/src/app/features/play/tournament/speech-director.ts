@@ -11,7 +11,7 @@ export interface SpeechLine { en: string; pt: string }
 export const SPEECH_LINES = {
   'skill:power_strike': [{ en: 'Power Strike!', pt: 'Golpe Poderoso!' }, { en: 'Feel the steel!', pt: 'Sinta o aço!' }, { en: 'Hrraah!', pt: 'Hrraah!' }],
   'skill:heavy_swing': [{ en: 'Heavy Swing… clear the way!', pt: 'Golpe Pesado… abram caminho!' }, { en: 'Everyone, down!', pt: 'Todo mundo pro chão!' }, { en: 'This blade weighs a ton!', pt: 'Essa lâmina pesa uma tonelada!' }],
-  'skill:blinkstrike': [{ en: 'Blinkstrike! Behind you!', pt: 'Blinkstrike! Tô atrás de você!' }, { en: 'Now you see me…', pt: 'Agora você me vê…' }, { en: 'Too slow!', pt: 'Lento demais!' }],
+  'skill:blinkstrike': [{ en: 'Blinkstrike! Behind you!', pt: 'Golpe Relâmpago! Tô atrás de você!' }, { en: 'Now you see me…', pt: 'Agora você me vê…' }, { en: 'Too slow!', pt: 'Lento demais!' }],
   'skill:violent_shot': [{ en: 'Violent Shot! Back off!', pt: 'Tiro Violento! Pra trás!' }, { en: 'Fly, little arrow!', pt: 'Voa, flechinha!' }, { en: 'Out of my face!', pt: 'Sai da minha frente!' }],
   'skill:fire_ball': [{ en: 'Fire Ball!', pt: 'Bola de Fogo!' }, { en: 'Catch!', pt: 'Pega essa!' }, { en: 'Burn!', pt: 'Queima!' }],
   'skill:fire_blast': [{ en: 'Mighty Fire Blast… come destroy my enemies!', pt: 'Poderosa Explosão de Fogo… venha destruir meus inimigos!' }, { en: 'Feel the inferno!', pt: 'Sintam o inferno!' }, { en: 'Everything burns!', pt: 'Tudo vai queimar!' }],

@@ -20,7 +20,7 @@ describe('Grind Gambit selection',()=>{
       {provide:ApiService,useValue:api},
       {provide:CharacterStore,useValue:{character:current,applyPatch:(patch:any)=>current.update((c:any)=>({...c,...patch}))}},
       {provide:PartyStore,useValue:{party:()=>null}},
-      {provide:LocaleService,useValue:{t:(value:string)=>value}},
+      {provide:LocaleService,useValue:{t:(value:string)=>value, fill: (text: string, slots: any) => text.replace(/\{(\w+)\}/g, (_, key) => String(slots[key])), decimal: (value: unknown) => String(value)}},
     ]});
     TestBed.overrideComponent(GrindComponent,{set:{imports:[CommonModule,FormsModule],schemas:[NO_ERRORS_SCHEMA]}});
     await TestBed.compileComponents();

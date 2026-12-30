@@ -447,7 +447,7 @@ export class ArenaSceneComponent implements AfterViewInit, OnDestroy {
       const nameOf = (id: string): string => {
         const visual = frame.visuals.get(id);
         if (visual?.servantOf) return servantName(this.locale.localized(this.catalog.monster(visual.monsterId!), 'name', visual.name), nameOf(visual.servantOf), this.locale);
-        return (visual?.kind === 'character' ? (isOwn(id) ? self?.name : party?.members().find(m => m.characterId === id)?.name) : null) ?? visual?.name ?? id;
+        return (visual?.kind === 'character' ? (isOwn(id) ? self?.name : party?.members().find(m => m.characterId === id)?.name) : null) ?? (visual ? this.catalog.localName(visual.name) : id);
       };
       for (const a of scene.frame.actors) {
         const anchor = anchors.get(a.id);

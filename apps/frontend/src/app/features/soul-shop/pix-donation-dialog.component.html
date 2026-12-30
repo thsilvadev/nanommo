@@ -20,7 +20,7 @@
         </button>
       }
     </div>
-    @if (error()) { <p class="error" role="alert">{{error()}}</p> }
+    @if (error()) { <p class="error" role="alert">{{locale.t(error())}}</p> }
     <footer>
       <small class="disclaimer">{{locale.t('ST are not refundable or exchangeable for money.')}}</small>
       <button class="cta" (click)="generate()" [disabled]="!selected() || busy()">{{ctaLabel()}}</button>

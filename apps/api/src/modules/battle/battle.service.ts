@@ -138,6 +138,9 @@ function everyFoeEscaped({ outcome, log }: { outcome?: string; log?: any }): boo
   return outcome === 'win' && escaped.includes('monster') && (!log.header.raidMonsterId || escaped.includes('raid'));
 }
 
+/** When each character's history was last trimmed. */
+const historyTrimmedAt = new Map<string, number>();
+
 @Injectable()
 export class BattleService {
   private readonly logger = new Logger(BattleService.name);
@@ -436,13 +439,12 @@ export class BattleService {
     ]);
   }
 
-  private readonly historyTrimmedAt = new Map<string, number>();
   /** After a settlement has committed: keeps the stored history to what Battle Logs lists. At most every ten minutes, and never in the way of the battle. */
   async trimHistory(characterId: string): Promise<void> {
     const now = Date.now();
-    if (now - (this.historyTrimmedAt.get(characterId) ?? 0) < 600_000) return;
-    if (this.historyTrimmedAt.size > 10_000) this.historyTrimmedAt.clear();
-    this.historyTrimmedAt.set(characterId, now);
+    if (now - (historyTrimmedAt.get(characterId) ?? 0) < 600_000) return;
+    if (historyTrimmedAt.size > 10_000) historyTrimmedAt.clear();
+    historyTrimmedAt.set(characterId, now);
     try { await trimBattleHistory(this.battleQueueRepo.manager, characterId); }
     catch (error) { this.logger.warn(`Battle history of ${characterId} not trimmed: ${error instanceof Error ? error.message : String(error)}`); }
   }
@@ -2024,11 +2026,11 @@ export class BattleService {
         body: { 'pt-BR': 'Seu inventário acabou de ficar cheio.', 'en-US': 'Your inventory just became full.' },
       });
       for (const itemId of state.discardedRareDrops) {
-        const name = String(this.dataService.getItemById(itemId)?.name ?? itemId);
+        const item = this.dataService.getItemById(itemId), name = String(item?.name ?? itemId);
         await this.notifications.publish(characterId, {
           kind: 'rare_drop_discarded', target: 'inventory',
           title: { 'pt-BR': 'Item descartado!', 'en-US': 'Item discarded!' },
-          body: { 'pt-BR': `Você dropou ${name}, mas o inventário estava cheio!`, 'en-US': `You dropped ${name}, but your inventory was full!` },
+          body: { 'pt-BR': `Você dropou ${item?.locales?.['pt-BR']?.name ?? name}, mas o inventário estava cheio!`, 'en-US': `You dropped ${name}, but your inventory was full!` },
           data: { itemId },
         });
       }

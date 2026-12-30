@@ -16,7 +16,7 @@ const COPY: Record<LessonId, string> = {
   hungry: 'You got hungry and stopped hunting. Eat something from your bag. One wheat makes one bread in the city kitchen.',
   potions: 'Your potions are running out. Sell monster parts in the city and buy more.',
   cecilia: 'Cecilia has a job for you in Sierra! Look for the fortune teller with the ! over her head, near the entrance of the square.',
-  inspect: 'Point at a monster\'s portrait during a battle to see its stats and drops.',
+  inspect: 'Point at a monster\'s portrait during a battle to see its stats and drops. The ones you defeat go to the Bestiary.',
   aggressive: 'This monster is aggressive and caught you while you gathered. More speed helps you evade unwanted combat while gathering.',
   poison: 'You are poisoned. An Antidote cures it and protects you for 3 minutes. Add it to your Gambit so you drink it on your own.',
 };

@@ -5,13 +5,13 @@ export function battleEventText(event: any, actor: string, target: string, name:
   const e = { ...event, ...(event.payload ?? {}) };
   // The rank of Elemental Infusion is the element it puts on the weapon.
   const infusion = elementName(e.infusedElement, locale === 'pt-BR');
-  const skill = (e.skillId ? name(String(e.skillId), 'skill') : 'a skill') + (infusion ? `: ${infusion}` : e.skillRank !== undefined ? ` lv ${e.skillRank}` : '');
+  const skill = (e.skillId ? name(String(e.skillId), 'skill') : locale === 'pt-BR' ? 'uma skill' : 'a skill') + (infusion ? `: ${infusion}` : e.skillRank !== undefined ? ` ${locale === 'pt-BR' ? 'nv.' : 'lv'} ${e.skillRank}` : '');
   const statusId = e.statusId ?? e.status ?? e.statusApplied;
-  const status = statusId ? name(String(statusId), 'status') : 'an effect';
+  const status = statusId ? name(String(statusId), 'status') : locale === 'pt-BR' ? 'um efeito' : 'an effect';
   const pt = locale === 'pt-BR';
   // Whatever a skill or a thrown item tried on someone no skill has any effect on (Whirlwind).
   if (e.reason === 'no_effect') {
-    const what = e.itemId ? name(String(e.itemId), 'item') || 'an item' : skill;
+    const what = e.itemId ? name(String(e.itemId), 'item') || (pt ? 'um item' : 'an item') : skill;
     return pt ? `${what} de ${actor} não teve efeito nenhum em ${target}.` : `${actor}'s ${what} has no effect on ${target}.`;
   }
   if (e.action === 'use_skill' && e.spBurned !== undefined) {
@@ -25,7 +25,7 @@ export function battleEventText(event: any, actor: string, target: string, name:
     return pt ? `${actor} usou ${skill} em ${target}, mas não causou dano nenhum.` : `${actor}'s ${skill} hits ${target}, but it does no damage at all.`;
   }
   switch (e.action) {
-    case 'target': case 'target_changed': return `${actor} targets ${target}.`;
+    case 'target': case 'target_changed': return pt ? `${actor} mirou em ${target}.` : `${actor} targets ${target}.`;
     case 'target_lost': return locale === 'pt-BR' ? `${actor} perdeu ${target} de vista.` : `${actor} loses sight of ${target}.`;
     case 'flee_start': return locale === 'pt-BR' ? `${actor} está tentando fugir.` : `${actor} is trying to get away.`;
     case 'flee_cancel': return locale === 'pt-BR' ? `A fuga de ${actor} foi interrompida.` : `${actor}'s escape was stopped.`;
@@ -38,23 +38,25 @@ export function battleEventText(event: any, actor: string, target: string, name:
       if (e.cause === 'root') return pt ? `As raízes não deixaram ${actor} fugir.` : `The roots kept ${actor} from getting away.`;
       return locale === 'pt-BR' ? `${actor} não conseguiu fugir.` : `${actor} failed to get away.`;
     case 'flee_success': return locale === 'pt-BR' ? `${actor} escapou.` : `${actor} got away.`;
-    case 'cast_start': return `${actor} begins casting ${skill}.`;
-    case 'cast_cancel': case 'cast_cancelled': return `${actor}'s ${skill} was interrupted.`;
-    case 'status_apply': case 'status_applied': case 'status_refreshed': case 'status_stack_applied': return `${actor} applies ${status} to ${target}.`;
+    case 'cast_start': return pt ? `${actor} começou a conjurar ${skill}.` : `${actor} begins casting ${skill}.`;
+    case 'cast_cancel': case 'cast_cancelled': return pt ? `${skill} de ${actor} foi interrompida.` : `${actor}'s ${skill} was interrupted.`;
+    case 'status_apply': case 'status_applied': case 'status_refreshed': case 'status_stack_applied': return pt ? (actor === target ? `${actor} ficou com ${status}.` : `${actor} aplicou ${status} em ${target}.`) : `${actor} applies ${status} to ${target}.`;
     case 'status_expire': case 'status_expired': case 'status_ended':
       if (e.revealed) return locale === 'pt-BR' ? `${target} foi descoberto.` : `${target} is revealed!`;
-      return `${target}'s ${status} expires.`;
-    case 'status_stack_lessened': return `${target}'s ${status} fades (${e.remainingStacks ?? e.stackCount ?? 0} stacks).`;
-    case 'status_damage': return `${target} takes ${Number(e.damage ?? 0)} ${status} damage.`;
+      return pt ? `${status} de ${target} acabou.` : `${target}'s ${status} expires.`;
+    case 'status_stack_lessened': return pt ? `${status} de ${target} enfraqueceu (acúmulos: ${e.remainingStacks ?? e.stackCount ?? 0}).` : `${target}'s ${status} fades (${e.remainingStacks ?? e.stackCount ?? 0} stacks).`;
+    case 'status_damage': return pt ? `${target} tomou ${Number(e.damage ?? 0)} de dano de ${status}.` : `${target} takes ${Number(e.damage ?? 0)} ${status} damage.`;
     case 'attack':
       // Riposte: no miss, the blow was met.
       if (e.parried) return pt ? `${target} aparou o ataque de ${actor}!` : `${target} parries ${actor}'s attack!`;
+      if (pt) return e.hit === false || Number(e.damage ?? 0) === 0 ? `${actor} errou ${target}!` : `${actor} acertou ${target} e causou ${e.damage} de dano${e.crit ? ' — CRÍTICO!' : '.'}`;
       return e.hit === false || Number(e.damage ?? 0) === 0 ? `${actor} misses ${target}!` : `${actor} hits ${target} for ${e.damage} damage${e.crit ? ' — CRITICAL!' : '.'}`;
     case 'use_skill':
       // Necromastery, outside its owner's turn.
       if (e.reaction) return pt ? `${actor} guardou a alma de ${target} com ${skill}.` : `${actor} keeps the soul of ${target} with ${skill}.`;
       // Execute on someone with too much HP left.
       if (e.reason === 'too_healthy') return pt ? `${target} ainda tem vida demais: ${skill} de ${actor} não fez nada.` : `${target} is too healthy: ${actor}'s ${skill} does nothing.`;
+      if (pt) return `${actor} usou ${skill}${target === actor ? '' : ` em ${target}`}${Number(e.damage) > 0 ? ` e causou ${e.damage} de dano` : ''}${Number(e.healAmount) > 0 ? ` e recuperou ${e.healAmount} de HP` : ''}.`;
       return `${actor} uses ${skill} on ${target}${Number(e.damage) > 0 ? ` for ${e.damage} damage` : ''}${Number(e.healAmount) > 0 ? ` and restores ${e.healAmount} HP` : ''}.`;
     // A monster of its own kind or a worn essence: life drawn from the blow, DEF or damage given back.
     case 'lifesteal': return pt ? `${actor} recuperou ${e.healAmount} de HP com ${skill}.` : `${actor} gets ${e.healAmount} HP back with ${skill}.`;
@@ -68,22 +70,28 @@ export function battleEventText(event: any, actor: string, target: string, name:
       if (Number(e.healAmount) > 0) return pt ? `${skill} de ${actor} também curou ${target} em ${e.healAmount} de HP.` : `${actor}'s ${skill} also restores ${e.healAmount} HP to ${target}.`;
       // From what the skill left on the ground or let fly: nobody else was hit first.
       if (e.groundId !== undefined || e.projectileId !== undefined) return pt ? `${skill} de ${actor} atingiu ${target} e causou ${Number(e.damage ?? 0)} de dano.` : `${actor}'s ${skill} hits ${target} for ${Number(e.damage ?? 0)} damage.`;
-      return `${actor}'s ${skill} also hits ${target} for ${Number(e.damage ?? 0)} damage.`;
+      return pt ? `${skill} de ${actor} também atingiu ${target} e causou ${Number(e.damage ?? 0)} de dano.` : `${actor}'s ${skill} also hits ${target} for ${Number(e.damage ?? 0)} damage.`;
     case 'ground_start': return pt ? `${skill} de ${actor} tomou o chão.` : `${actor}'s ${skill} covers the ground.`;
     case 'ground_end': return pt ? `${skill} de ${actor} acabou.` : `${actor}'s ${skill} is over.`;
     case 'channel_end':
       return pt ? `${actor} não conseguiu manter ${skill}.` : `${actor} could not keep ${skill} going.`;
-    case 'use_item': return `${actor} uses ${name(String(e.itemId ?? ''), 'item') || 'an item'}${target && target !== actor ? ` on ${target}` : ''}${Number(e.healAmount) > 0 ? ` and restores ${e.healAmount} HP` : ''}${Number(e.spGain) > 0 ? ` and ${e.spGain} SP` : ''}.`;
+    case 'use_item':
+      if (pt) return `${actor} usou ${name(String(e.itemId ?? ''), 'item') || 'um item'}${target && target !== actor ? ` em ${target}` : ''}${Number(e.healAmount) > 0 ? ` e recuperou ${e.healAmount} de HP` : ''}${Number(e.spGain) > 0 ? ` e ${e.spGain} de SP` : ''}.`;
+      return `${actor} uses ${name(String(e.itemId ?? ''), 'item') || 'an item'}${target && target !== actor ? ` on ${target}` : ''}${Number(e.healAmount) > 0 ? ` and restores ${e.healAmount} HP` : ''}${Number(e.spGain) > 0 ? ` and ${e.spGain} SP` : ''}.`;
     case 'steal': {
-      const item = name(String(e.itemId ?? ''), 'item') || 'an item';
+      const item = name(String(e.itemId ?? ''), 'item') || (pt ? 'um item' : 'an item');
       if (own) return locale === 'pt-BR' ? `Você roubou ${item}.` : `You stole ${item}.`;
       return locale === 'pt-BR' ? `${actor} roubou ${item}.` : `${actor} stole ${item}.`;
     }
     case 'regen': {
+      if (pt) {
+        if (e.hpGain != null || e.spGain != null) return `${actor} regenerou ${[Number(e.hpGain) > 0 ? `${e.hpGain} de HP` : '', Number(e.spGain) > 0 ? `${e.spGain} de SP` : ''].filter(Boolean).join(' e ') || '0 de HP'}.`;
+        return `${actor} regenerou ${Number(e.amount ?? 0)} de ${String(e.resource ?? 'HP').replace(/_regen$/, '').toUpperCase()}.`;
+      }
       if (e.hpGain != null || e.spGain != null) return `${actor} regenerates ${[Number(e.hpGain) > 0 ? `${e.hpGain} HP` : '', Number(e.spGain) > 0 ? `${e.spGain} SP` : ''].filter(Boolean).join(' and ') || '0 HP'}.`;
       return `${actor} regenerates ${Number(e.amount ?? 0)} ${String(e.resource ?? 'HP').replace(/_regen$/, '').toUpperCase()}.`;
     }
-    case 'sp_regen': return `${actor} regenerates ${Number(e.amount ?? 0)} SP.`;
+    case 'sp_regen': return pt ? `${actor} regenerou ${Number(e.amount ?? 0)} de SP.` : `${actor} regenerates ${Number(e.amount ?? 0)} SP.`;
     case 'move': {
       const from = e.from?.column ?? e.fromGridPosition?.column ?? e.fromPosition;
       const to = e.to?.column ?? e.toGridPosition?.column ?? e.toPosition;
@@ -99,6 +107,7 @@ export function battleEventText(event: any, actor: string, target: string, name:
         return `${pulledBy} pulls ${target} for ( ${spaces} ) ${spaces === 1 ? 'space' : 'spaces'}.`;
       }
       if (e.reason === 'push' || e.reason === 'violent_shot_push') {
+        if (pt) return `${actor} empurrou ${target} por ( ${spaces} ) ${spaces === 1 ? 'casa' : 'casas'}.`;
         const pushArrow = arrow === ' →' ? ' -->' : arrow === ' ←' ? ' <--' : '';
         return `${actor} pushes ${target} for ( ${spaces} ) ${spaces === 1 ? 'space' : 'spaces'}${pushArrow}.`;
       }
@@ -110,11 +119,11 @@ export function battleEventText(event: any, actor: string, target: string, name:
         if (pt) return thrownBy ? `${thrownBy} de ${actor} jogou ${target} ${casas} para trás.` : `${actor} jogou ${target} ${casas} para trás.`;
         return `${thrownBy ? `${actor}'s ${thrownBy}` : actor} throws ${target} ${away} back.`;
       }
-      return `${actor} moves ( ${spaces} ) ${spaces === 1 ? 'space' : 'spaces'}${arrow}.`;
+      return pt ? `${actor} andou ${casas}${arrow}.` : `${actor} moves ( ${spaces} ) ${spaces === 1 ? 'space' : 'spaces'}${arrow}.`;
     }
     case 'servant_join': return pt ? `${actor} entrou na luta!` : `${actor} joins the fight!`;
-    case 'ko': return `${actor} is knocked out!`;
-    case 'revive': return `${target} returns to battle!`;
+    case 'ko': return pt ? `${actor} caiu!` : `${actor} is knocked out!`;
+    case 'revive': return pt ? `${target} voltou à batalha!` : `${target} returns to battle!`;
     default: return `${actor}: ${String(e.action ?? 'battle event').replace(/_/g, ' ')}.`;
   }
 }

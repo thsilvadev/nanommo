@@ -10,7 +10,7 @@
       "maxStacks": 3,
       "polarity": "debuff",
       "description": "Takes 10% of Move Speed and 10% of Attack Speed per stack, up to 3 stacks.",
-      "locales": { "pt-BR": { "description": "Tira 10% da velocidade de movimento e 10% da velocidade de ataque por acúmulo, até 3 acúmulos." } }
+      "locales": { "pt-BR": { "name": "Congelamento", "description": "Tira 10% da velocidade de movimento e 10% da velocidade de ataque por acúmulo, até 3 acúmulos." } }
     },
     {
       "id": "slow",
@@ -22,7 +22,7 @@
       "reapplication": "refresh",
       "polarity": "debuff",
       "description": "Takes 50 Move Speed.",
-      "locales": { "pt-BR": { "description": "Tira 50 de velocidade." } }
+      "locales": { "pt-BR": { "name": "Lentidão", "description": "Tira 50 de velocidade." } }
     },
     {
       "id": "heavy_slow",
@@ -34,11 +34,7 @@
       "reapplication": "refresh",
       "polarity": "debuff",
       "description": "Takes 70 Move Speed. It does not add up with Slow: only the stronger one counts.",
-      "locales": {
-        "pt-BR": {
-          "description": "Tira 70 de velocidade. Não soma com o Slow: só o mais forte conta."
-        }
-      }
+      "locales": { "pt-BR": { "name": "Lentidão Pesada", "description": "Tira 70 de velocidade. Não soma com a Lentidão: só a mais forte conta." } }
     },
     {
       "id": "bleed",
@@ -52,7 +48,7 @@
       "damageType": "pure",
       "polarity": "debuff",
       "description": "Loses HP every 5 seconds for each stack, up to 5 stacks. Defense does not reduce it.",
-      "locales": { "pt-BR": { "description": "Perde HP a cada 5 segundos por acúmulo, até 5 acúmulos. A Defesa não reduz esse dano." } }
+      "locales": { "pt-BR": { "name": "Sangramento", "description": "Perde HP a cada 5 segundos por acúmulo, até 5 acúmulos. A Defesa não reduz esse dano." } }
     },
     {
       "id": "burn",
@@ -67,7 +63,7 @@
       "burnDamage": "source_matk_div_5",
       "damageIntervalTicks": 10,
       "description": "Takes Fire damage every 5 seconds. The stronger the magic of who set the fire, the more it hurts.",
-      "locales": { "pt-BR": { "description": "Sofre dano de Fogo a cada 5 segundos. Quanto mais forte a magia de quem botou fogo, mais dói." } }
+      "locales": { "pt-BR": { "name": "Queimadura", "description": "Sofre dano de Fogo a cada 5 segundos. Quanto mais forte a magia de quem botou fogo, mais dói." } }
     },
     {
       "id": "stun",
@@ -78,7 +74,7 @@
       "reapplication": "refresh",
       "polarity": "debuff",
       "description": "Cannot move, attack or use skills. It also interrupts a cast.",
-      "locales": { "pt-BR": { "description": "Não anda, não ataca e não usa skills. Também interrompe a conjuração." } }
+      "locales": { "pt-BR": { "name": "Atordoamento", "description": "Não anda, não ataca e não usa skills. Também interrompe a conjuração." } }
     },
     {
       "id": "disarm",
@@ -89,7 +85,7 @@
       "reapplication": "refresh",
       "polarity": "debuff",
       "description": "Cannot make basic attacks. Skills still work.",
-      "locales": { "pt-BR": { "description": "Não consegue dar ataques básicos. As skills continuam funcionando." } }
+      "locales": { "pt-BR": { "name": "Desarme", "description": "Não consegue dar ataques básicos. As skills continuam funcionando." } }
     },
     {
       "id": "war_cry_def",
@@ -100,7 +96,7 @@
       "reapplication": "refresh",
       "polarity": "buff",
       "description": "Raises Defense. The higher the rank of War Cry, the more it gives.",
-      "locales": { "pt-BR": { "description": "Aumenta a Defesa. Quanto maior o rank da War Cry, mais ela dá." } }
+      "locales": { "pt-BR": { "name": "Grito de Guerra", "description": "Aumenta a Defesa. Quanto maior o nível do Grito de Guerra, mais ele dá." } }
     },
     {
       "id": "magic_barrier",
@@ -111,7 +107,7 @@
       "reapplication": "refresh",
       "polarity": "buff",
       "description": "Absorbs magic damage until it breaks.",
-      "locales": { "pt-BR": { "description": "Absorve dano mágico até quebrar." } }
+      "locales": { "pt-BR": { "name": "Barreira Mágica", "description": "Absorve dano mágico até quebrar." } }
     },
     {
       "id": "poison",
@@ -122,7 +118,7 @@
       "polarity": "debuff",
       "replacedByStronger": true,
       "description": "Loses HP every few seconds. Only the strongest poison counts, and an Antidote cures it.",
-      "locales": { "pt-BR": { "description": "Perde HP de tempos em tempos. Só o veneno mais forte conta, e um Antidote cura." } }
+      "locales": { "pt-BR": { "name": "Veneno", "description": "Perde HP de tempos em tempos. Só o veneno mais forte conta, e um Antídoto cura." } }
     },
     {
       "id": "antidote_ward",
@@ -134,7 +130,7 @@
       "polarity": "buff",
       "blocksStatuses": ["poison"],
       "description": "Cannot be poisoned.",
-      "locales": { "pt-BR": { "description": "Não pode ser envenenado." } }
+      "locales": { "pt-BR": { "name": "Proteção do Antídoto", "description": "Não pode ser envenenado." } }
     },
     {
       "id": "prowess",
@@ -144,7 +140,7 @@
       "maxStacks": 5,
       "polarity": "buff",
       "description": "Raises Attack and Defense by 10 per stack, up to 5 stacks.",
-      "locales": { "pt-BR": { "description": "Aumenta o Ataque e a Defesa em 10 por acúmulo, até 5 acúmulos." } }
+      "locales": { "pt-BR": { "name": "Bravura", "description": "Aumenta o Ataque e a Defesa em 10 por acúmulo, até 5 acúmulos." } }
     },
     {
       "id": "physical_reflection",
@@ -154,7 +150,7 @@
       "maxStacks": 1,
       "polarity": "buff",
       "description": "Returns part of the physical damage it takes.",
-      "locales": { "pt-BR": { "description": "Devolve parte do dano físico que recebe." } }
+      "locales": { "pt-BR": { "name": "Reflexão Física", "description": "Devolve parte do dano físico que recebe." } }
     },
     {
       "id": "magic_reflection",
@@ -164,7 +160,7 @@
       "maxStacks": 1,
       "polarity": "buff",
       "description": "Returns part of the magic damage it takes.",
-      "locales": { "pt-BR": { "description": "Devolve parte do dano mágico que recebe." } }
+      "locales": { "pt-BR": { "name": "Reflexão Mágica", "description": "Devolve parte do dano mágico que recebe." } }
     },
     {
       "id": "rage",
@@ -174,7 +170,7 @@
       "maxStacks": 1,
       "polarity": "buff",
       "description": "Raises Attack by 20 and doubles Attack Speed.",
-      "locales": { "pt-BR": { "description": "Aumenta o Ataque em 20 e dobra a velocidade de ataque." } }
+      "locales": { "pt-BR": { "name": "Fúria", "description": "Aumenta o Ataque em 20 e dobra a velocidade de ataque." } }
     },
     {
       "id": "silence",
@@ -185,7 +181,7 @@
       "reapplication": "refresh",
       "polarity": "debuff",
       "description": "Cannot use skills. It also interrupts a cast.",
-      "locales": { "pt-BR": { "description": "Não consegue usar skills. Também interrompe a conjuração." } }
+      "locales": { "pt-BR": { "name": "Silêncio", "description": "Não consegue usar skills. Também interrompe a conjuração." } }
     },
     {
       "id": "tip_of_pain",
@@ -199,7 +195,7 @@
       "consumeOnNextBasicAttackAttempt": true,
       "applyDisarmOnHitTicks": 20,
       "description": "The next basic attack hits with twice the Attack and, if it lands, Disarms the target.",
-      "locales": { "pt-BR": { "description": "O próximo ataque básico usa o dobro do Ataque e, se acertar, desarma o alvo." } }
+      "locales": { "pt-BR": { "name": "Ponta da Dor", "description": "O próximo ataque básico usa o dobro do Ataque e, se acertar, desarma o alvo." } }
     },
     {
       "id": "fontoura",
@@ -211,7 +207,7 @@
       "polarity": "buff",
       "defBonus": 15,
       "description": "Raises Defense by 15.",
-      "locales": { "pt-BR": { "description": "Aumenta a Defesa em 15." } }
+      "locales": { "pt-BR": { "name": "Fontoura", "description": "Aumenta a Defesa em 15." } }
     },
     {
       "id": "kombucha",
@@ -223,7 +219,7 @@
       "polarity": "buff",
       "mdefBonus": 25,
       "description": "Raises Magic Defense by 25.",
-      "locales": { "pt-BR": { "description": "Aumenta a Defesa Mágica em 25." } }
+      "locales": { "pt-BR": { "name": "Kombucha", "description": "Aumenta a Defesa Mágica em 25." } }
     },
     {
       "id": "haste_shot",
@@ -235,7 +231,7 @@
       "polarity": "buff",
       "attackSpeedMultiplier": 2,
       "description": "Doubles Attack Speed.",
-      "locales": { "pt-BR": { "description": "Dobra a velocidade de ataque." } }
+      "locales": { "pt-BR": { "name": "Shot de Rapidez", "description": "Dobra a velocidade de ataque." } }
     },
     {
       "id": "capo",
@@ -247,7 +243,7 @@
       "polarity": "buff",
       "castTimeReductionMultiplier": 2,
       "description": "Doubles Cast Time Reduction.",
-      "locales": { "pt-BR": { "description": "Dobra a redução do tempo de conjuração." } }
+      "locales": { "pt-BR": { "name": "Çapó", "description": "Dobra a redução do tempo de conjuração." } }
     },
     {
       "id": "web_pack",
@@ -258,7 +254,7 @@
       "maxStacks": 5,
       "polarity": "debuff",
       "description": "A sticky web clings to the target, reducing Attack Speed by 10 per stack. Maximum 5 stacks; each stack lasts 10 seconds.",
-      "locales": { "pt-BR": { "description": "Uma teia grudenta que tira 10 de velocidade de ataque por acúmulo. No máximo 5 acúmulos, e cada um dura 10 segundos." } }
+      "locales": { "pt-BR": { "name": "Teia Grudenta", "description": "Uma teia grudenta que tira 10 de velocidade de ataque por acúmulo. No máximo 5 acúmulos, e cada um dura 10 segundos." } }
     },
     {
       "id": "sticky_mud",
@@ -269,11 +265,7 @@
       "maxStacks": 5,
       "polarity": "debuff",
       "description": "Thick mud weighs the arms down: 10 less Attack Speed per stack. Up to 5 stacks, each lasting 10 seconds.",
-      "locales": {
-        "pt-BR": {
-          "description": "A lama pesa nos braços: menos 10 de Velocidade de Ataque por acúmulo. Até 5 acúmulos, cada um dura 10 segundos."
-        }
-      }
+      "locales": { "pt-BR": { "name": "Lama Grudenta", "description": "A lama pesa nos braços: menos 10 de Velocidade de Ataque por acúmulo. Até 5 acúmulos, cada um dura 10 segundos." } }
     },
     {
       "id": "magic_prowess",
@@ -284,7 +276,7 @@
       "polarity": "buff",
       "matkBonusPerStack": 20,
       "description": "Arcane power builds within the Unicorn, granting +20 MATK per stack. Maximum 5 stacks; each stack lasts 20 seconds.",
-      "locales": { "pt-BR": { "description": "O poder arcano cresce no Unicorn: +20 de Ataque Mágico por acúmulo. No máximo 5 acúmulos, e cada um dura 20 segundos." } }
+      "locales": { "pt-BR": { "name": "Poder Arcano", "description": "O poder arcano cresce no Unicórnio: +20 de Ataque Mágico por acúmulo. No máximo 5 acúmulos, e cada um dura 20 segundos." } }
     },
     {
       "id": "violent_shot_slow",
@@ -296,7 +288,7 @@
       "polarity": "debuff",
       "moveSpeedMultiplier": 0.2,
       "description": "A successful Violent Shot push reduces the target's Move Speed by 80% for 6 seconds.",
-      "locales": { "pt-BR": { "description": "Um Violent Shot que empurra tira 80% da velocidade do alvo por 6 segundos." } }
+      "locales": { "pt-BR": { "name": "Lentidão do Disparo", "description": "Um Disparo Violento que empurra tira 80% da velocidade do alvo por 6 segundos." } }
     },
     {
       "id": "invisible",
@@ -312,11 +304,7 @@
       "retreat": true,
       "statusOnEnd": "ambush",
       "description": "No foe can target someone invisible. They cannot attack or use skills, and they walk away from their foes. Area damage and Reveal end the effect.",
-      "locales": {
-        "pt-BR": {
-          "description": "Nenhum inimigo consegue mirar em quem está invisível. Não dá para atacar nem usar skills, e o personagem se afasta dos inimigos. Dano em área e Reveal acabam com o efeito."
-        }
-      }
+      "locales": { "pt-BR": { "name": "Invisível", "description": "Nenhum inimigo consegue mirar em quem está invisível. Não dá para atacar nem usar skills, e o personagem se afasta dos inimigos. Dano em área e Reveal acabam com o efeito." } }
     },
     {
       "id": "ambush",
@@ -328,11 +316,7 @@
       "polarity": "buff",
       "nextBasicAttackCrit": true,
       "description": "For 5 seconds, the first basic attack that lands is a sure critical.",
-      "locales": {
-        "pt-BR": {
-          "description": "Por 5 segundos, o primeiro ataque básico que acertar é crítico garantido."
-        }
-      }
+      "locales": { "pt-BR": { "name": "Emboscada", "description": "Por 5 segundos, o primeiro ataque básico que acertar é crítico garantido." } }
     },
     {
       "id": "venom_blade",
@@ -343,11 +327,7 @@
       "reapplication": "refresh",
       "polarity": "buff",
       "description": "The weapon is poisoned: each basic attack that lands may poison the target.",
-      "locales": {
-        "pt-BR": {
-          "description": "A arma está envenenada: cada ataque básico que acertar pode envenenar o alvo."
-        }
-      }
+      "locales": { "pt-BR": { "name": "Lâmina Venenosa", "description": "A arma está envenenada: cada ataque básico que acertar pode envenenar o alvo." } }
     },
     {
       "id": "root",
@@ -359,11 +339,7 @@
       "polarity": "debuff",
       "rooted": true,
       "description": "Roots hold the feet: no walking, no Blink Strike and no way to flee. Attacks in reach, skills and items still work.",
-      "locales": {
-        "pt-BR": {
-          "description": "Raízes prendem os pés: não dá para andar, usar Blink Strike nem fugir. Atacar quem está ao alcance, usar skills e usar itens continua valendo."
-        }
-      }
+      "locales": { "pt-BR": { "name": "Raízes", "description": "Raízes prendem os pés: não dá para andar, usar o Golpe Relâmpago nem fugir. Atacar quem está ao alcance, usar skills e usar itens continua valendo." } }
     },
     {
       "id": "concentrated",
@@ -375,11 +351,7 @@
       "strongestBy": "dexBonus",
       "polarity": "buff",
       "description": "More DEX and AGI: better Accuracy, Evasion and Attack Speed, and shorter casts. Only the strongest Concentration counts.",
-      "locales": {
-        "pt-BR": {
-          "description": "Mais DEX e AGI: melhora a Precisão, a Evasão e a Velocidade de Ataque, e encurta as conjurações. Só a Concentration mais forte conta."
-        }
-      }
+      "locales": { "pt-BR": { "name": "Concentrado", "description": "Mais DEX e AGI: melhora a Precisão, a Evasão e a Velocidade de Ataque, e encurta as conjurações. Só a Concentração mais forte conta." } }
     },
     {
       "id": "hunters_mark",
@@ -391,11 +363,7 @@
       "strongestBy": "damageTakenBonus",
       "polarity": "debuff",
       "description": "Marked as prey: takes more damage from everyone, pure damage aside. Only the strongest mark counts.",
-      "locales": {
-        "pt-BR": {
-          "description": "Marcado como presa: toma mais dano de todo mundo, menos o dano puro. Só a marca mais forte conta."
-        }
-      }
+      "locales": { "pt-BR": { "name": "Marca do Caçador", "description": "Marcado como presa: toma mais dano de todo mundo, menos o dano puro. Só a marca mais forte conta." } }
     },
     {
       "id": "riposte",
@@ -407,11 +375,7 @@
       "endsOnKo": true,
       "polarity": "buff",
       "description": "Ready to parry: the next melee basic attack aimed at its owner does nothing, and whoever struck takes the damage of their own Attack.",
-      "locales": {
-        "pt-BR": {
-          "description": "Pronto para aparar: o próximo ataque básico corpo a corpo contra ele não faz nada, e quem bateu toma o dano do próprio Ataque."
-        }
-      }
+      "locales": { "pt-BR": { "name": "Contragolpe", "description": "Pronto para aparar: o próximo ataque básico corpo a corpo contra ele não faz nada, e quem bateu toma o dano do próprio Ataque." } }
     },
     {
       "id": "sunder",
@@ -422,11 +386,7 @@
       "strongestBy": "defPenalty",
       "polarity": "debuff",
       "description": "Broken guard: less Defense, never below zero. Only the strongest Sunder counts.",
-      "locales": {
-        "pt-BR": {
-          "description": "Guarda quebrada: menos Defesa, sem passar de zero. Só o Sunder mais forte conta."
-        }
-      }
+      "locales": { "pt-BR": { "name": "Quebra-Guarda", "description": "Guarda quebrada: menos Defesa, sem passar de zero. Só o Quebra-Guarda mais forte conta." } }
     },
     {
       "id": "rally",
@@ -438,11 +398,7 @@
       "strongestBy": "attackSpeedMultiplier",
       "polarity": "buff",
       "description": "A foe has fallen: more Attack Speed.",
-      "locales": {
-        "pt-BR": {
-          "description": "Um inimigo caiu: mais Velocidade de Ataque."
-        }
-      }
+      "locales": { "pt-BR": { "name": "Ímpeto", "description": "Um inimigo caiu: mais Velocidade de Ataque." } }
     },
     {
       "id": "whirlwind",
@@ -454,11 +410,7 @@
       "polarity": "buff",
       "skillImmune": true,
       "description": "Spinning: no skill has any effect on its owner, from foe or friend. Basic attacks and damage over time already there still hurt.",
-      "locales": {
-        "pt-BR": {
-          "description": "Girando: nenhuma skill tem efeito nele, nem de inimigo, nem de aliado. Ataques básicos e o dano contínuo que ele já tinha ainda machucam."
-        }
-      }
+      "locales": { "pt-BR": { "name": "Redemoinho", "description": "Girando: nenhuma skill tem efeito nele, nem de inimigo, nem de aliado. Ataques básicos e o dano contínuo que ele já tinha ainda machucam." } }
     },
     {
       "id": "blood_rage",
@@ -471,11 +423,7 @@
       "polarity": "buff",
       "damageTakenBonus": 0.15,
       "description": "Hits harder the more HP is missing, and takes 15% more damage.",
-      "locales": {
-        "pt-BR": {
-          "description": "Bate mais forte quanto mais HP perdeu, e toma 15% a mais de dano."
-        }
-      }
+      "locales": { "pt-BR": { "name": "Fúria de Sangue", "description": "Bate mais forte quanto mais HP perdeu, e toma 15% a mais de dano." } }
     },
     {
       "id": "last_stand",
@@ -486,11 +434,7 @@
       "endsOnKo": true,
       "undying": true,
       "description": "Refuses to fall: HP does not go below 1 until this ends.",
-      "locales": {
-        "pt-BR": {
-          "description": "Não cai de jeito nenhum: o HP não desce de 1 enquanto isso durar."
-        }
-      }
+      "locales": { "pt-BR": { "name": "Última Resistência", "description": "Não cai de jeito nenhum: o HP não desce de 1 enquanto isso durar." } }
     },
     {
       "id": "provoke",
@@ -504,11 +448,7 @@
       "endsUnseen": true,
       "polarity": "buff",
       "description": "Drawing the blows of every foe around: more Defense while it lasts.",
-      "locales": {
-        "pt-BR": {
-          "description": "Chamando a briga para si: tem mais Defesa enquanto isso durar."
-        }
-      }
+      "locales": { "pt-BR": { "name": "Provocação", "description": "Chamando a briga para si: tem mais Defesa enquanto isso durar." } }
     },
     {
       "id": "provoked",
@@ -523,11 +463,7 @@
       "forcesTarget": true,
       "polarity": "debuff",
       "description": "Can only aim at whoever provoked it, with attacks and with skills.",
-      "locales": {
-        "pt-BR": {
-          "description": "Só consegue mirar em quem provocou, com ataques e com skills."
-        }
-      }
+      "locales": { "pt-BR": { "name": "Provocado", "description": "Só consegue mirar em quem provocou, com ataques e com skills." } }
     },
     {
       "id": "guarded",
@@ -540,11 +476,7 @@
       "tiedToSource": true,
       "polarity": "buff",
       "description": "An ally takes part of the damage in its place. Only the strongest link counts.",
-      "locales": {
-        "pt-BR": {
-          "description": "Um aliado toma parte do dano no lugar dele. Só o elo mais forte conta."
-        }
-      }
+      "locales": { "pt-BR": { "name": "Protegido", "description": "Um aliado toma parte do dano no lugar dele. Só o elo mais forte conta." } }
     },
     {
       "id": "bulwark",
@@ -557,11 +489,7 @@
       "immuneTo": ["stun", "root", "push", "pull"],
       "polarity": "buff",
       "description": "Feet planted: no Stun, no Root, and nobody pushes or pulls it.",
-      "locales": {
-        "pt-BR": {
-          "description": "Pés fincados no chão: não toma Stun nem Root, e ninguém empurra nem puxa."
-        }
-      }
+      "locales": { "pt-BR": { "name": "Baluarte", "description": "Pés fincados no chão: não toma Atordoamento nem Raízes, e ninguém empurra nem puxa." } }
     },
     {
       "id": "null_rune",
@@ -575,11 +503,7 @@
       "blocksDebuffs": true,
       "polarity": "buff",
       "description": "Takes no magic damage, and no Silence or debuff lands. Physical damage, pushes, heals and buffs still do.",
-      "locales": {
-        "pt-BR": {
-          "description": "Não toma dano mágico, Silence nem debuff. Dano físico, empurrões, curas e buffs continuam valendo."
-        }
-      }
+      "locales": { "pt-BR": { "name": "Runa Nula", "description": "Não toma dano mágico, Silêncio nem debuff. Dano físico, empurrões, curas e buffs continuam valendo." } }
     },
     {
       "id": "infused",
@@ -591,11 +515,7 @@
       "infusesWeapon": true,
       "polarity": "buff",
       "description": "The weapon has an element, and basic attacks strike with it. Physical skills stay neutral.",
-      "locales": {
-        "pt-BR": {
-          "description": "A arma está com um elemento, e os ataques básicos batem com ele. Skills físicas continuam neutras."
-        }
-      }
+      "locales": { "pt-BR": { "name": "Imbuído", "description": "A arma está com um elemento, e os ataques básicos batem com ele. Skills físicas continuam neutras." } }
     },
     {
       "id": "overload",
@@ -607,11 +527,7 @@
       "endsOnKo": true,
       "polarity": "buff",
       "description": "The next damaging skill hits harder. After it, no skills for 4 seconds.",
-      "locales": {
-        "pt-BR": {
-          "description": "A próxima skill de dano bate mais forte. Depois dela, são 4 segundos sem usar skills."
-        }
-      }
+      "locales": { "pt-BR": { "name": "Sobrecarga", "description": "A próxima skill de dano bate mais forte. Depois dela, são 4 segundos sem usar skills." } }
     },
     {
       "id": "overheated",
@@ -623,11 +539,7 @@
       "endsOnKo": true,
       "blocksActions": ["use_skill"],
       "description": "Cannot use skills. Attacks and items still work, and Dispel does not take it off.",
-      "locales": {
-        "pt-BR": {
-          "description": "Não consegue usar skills. Ainda dá para atacar e usar itens, e o Dispel não tira isso."
-        }
-      }
+      "locales": { "pt-BR": { "name": "Superaquecido", "description": "Não consegue usar skills. Ainda dá para atacar e usar itens, e o Dissipar não tira isso." } }
     },
     {
       "id": "blind",
@@ -639,11 +551,7 @@
       "polarity": "debuff",
       "accuracyBonus": -40,
       "description": "Takes 40 Accuracy away.",
-      "locales": {
-        "pt-BR": {
-          "description": "Tira 40 de Precisão."
-        }
-      }
+      "locales": { "pt-BR": { "name": "Cegueira", "description": "Tira 40 de Precisão." } }
     },
     {
       "id": "frost_heart",
@@ -657,11 +565,7 @@
       "untouchableByPush": true,
       "blocksActions": "all",
       "description": "Inside a block of ice: takes no damage and cannot be pushed or pulled, but cannot act, move or drink potions either.",
-      "locales": {
-        "pt-BR": {
-          "description": "Dentro de um bloco de gelo: não toma dano e ninguém empurra nem puxa, mas também não dá para agir, andar nem beber poção."
-        }
-      }
+      "locales": { "pt-BR": { "name": "Coração de Gelo", "description": "Dentro de um bloco de gelo: não toma dano e ninguém empurra nem puxa, mas também não dá para agir, andar nem beber poção." } }
     },
     {
       "id": "blizzard",
@@ -674,11 +578,7 @@
       "castTimeReductionMultiplier": 0.75,
       "moveSpeedMultiplier": 0.75,
       "description": "Inside the storm: 25% less Attack Speed, Cast Time Reduction and Move Speed. It ends half a second after stepping out.",
-      "locales": {
-        "pt-BR": {
-          "description": "No meio da nevasca: 25% a menos de velocidade de ataque, de redução de conjuração e de movimento. Passa meio segundo depois de sair."
-        }
-      }
+      "locales": { "pt-BR": { "name": "Nevasca", "description": "No meio da nevasca: 25% a menos de velocidade de ataque, de redução de conjuração e de movimento. Passa meio segundo depois de sair." } }
     },
     {
       "id": "madness",
@@ -690,11 +590,7 @@
       "polarity": "buff",
       "endsOnKo": true,
       "description": "A dark aura: while it lasts, every foe of its caster has less Magic Defense. It ends if the caster falls or is hit by Dispel.",
-      "locales": {
-        "pt-BR": {
-          "description": "Uma aura sombria: enquanto ela dura, todo inimigo de quem a conjurou fica com menos Defesa Mágica. Ela acaba se quem conjurou cair ou levar Dispel."
-        }
-      }
+      "locales": { "pt-BR": { "name": "Loucura", "description": "Uma aura sombria: enquanto ela dura, todo inimigo de quem a conjurou fica com menos Defesa Mágica. Ela acaba se quem conjurou cair ou levar um Dissipar." } }
     },
     {
       "id": "necromastering",
@@ -705,11 +601,7 @@
       "polarity": "buff",
       "endsOnKo": true,
       "description": "The soul of a monster that fell: 5 more Magic Attack and 8 more Magic Defense. It stays until its owner takes off the Rod, falls or is hit by Dispel, or until a newer soul takes its place.",
-      "locales": {
-        "pt-BR": {
-          "description": "A alma de um monstro que caiu: 5 a mais de Ataque Mágico e 8 a mais de Defesa Mágica. Ela fica até quem a guarda tirar a Varinha, cair ou levar Dispel, ou até uma alma mais nova tomar o lugar dela."
-        }
-      }
+      "locales": { "pt-BR": { "name": "Domínio das Almas", "description": "A alma de um monstro que caiu: 5 a mais de Ataque Mágico e 8 a mais de Defesa Mágica. Ela fica até quem a guarda tirar a Varinha, cair ou levar um Dissipar, ou até uma alma mais nova tomar o lugar dela." } }
     },
     {
       "id": "servant",
@@ -719,11 +611,7 @@
       "maxStacks": 1,
       "endsOnKo": true,
       "description": "A monster raised from its soul fights for its owner. It is gone if it falls, if its owner falls, when its time is up or when its owner reaches a town.",
-      "locales": {
-        "pt-BR": {
-          "description": "Um monstro erguido da própria alma luta por quem o chamou. Ele some se cair, se o dono cair, quando o tempo acaba ou quando o dono chega numa cidade."
-        }
-      }
+      "locales": { "pt-BR": { "name": "Servo", "description": "Um monstro erguido da própria alma luta por quem o chamou. Ele some se cair, se o dono cair, quando o tempo acaba ou quando o dono chega numa cidade." } }
     }
   ]
 }

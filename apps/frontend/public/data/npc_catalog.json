@@ -313,7 +313,7 @@
           "greeting": {
             "npcText": "Aruandê, traveler. What brings you to Kwaiouá-Taba?",
             "npcTextLocales": {
-              "pt-BR": "Aruandê, viajante. O que traz você a Kwaiouá-Taba?",
+              "pt-BR": "Aruandê, viajante. O que traz você à Taba Kwaiouá?",
               "en-US": "Aruandê, traveler. What brings you to Kwaiouá-Taba?"
             },
             "choices": [

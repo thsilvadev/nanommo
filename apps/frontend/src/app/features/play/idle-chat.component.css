@@ -45,3 +45,5 @@
   :host(.arena-chat) :is(.chat-controls, .chat-compose button:not(.to-name)) { transition:opacity .2s ease; }
   :host(.arena-chat) .idle-chat:not(:hover):not(:focus-within) :is(.chat-controls, .chat-compose button:not(.to-name)) { opacity:0; }
 }
+.author { max-width:100%; padding:0; overflow:hidden; border:0; background:none; color:inherit; font:inherit; text-shadow:inherit; text-overflow:ellipsis; cursor:pointer; }
+.author:hover, .author:focus-visible { text-decoration:underline; outline:none; }

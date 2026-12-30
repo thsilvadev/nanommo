@@ -1,13 +1,13 @@
 <ng-template #craftItemDetails let-itemId="itemId" let-instanceData="instanceData">
   <app-item-tooltip class="item-tooltip" [itemId]="itemId" [instanceData]="instanceData" [crafting]="true" [wearer]="vendor.character.character()" />
 </ng-template>
-<section class="vendor-panel" aria-label="Town NPC">
-  <div class="npc-select"><label for="town-npc-select">Talk to:</label><select id="town-npc-select"
-      aria-label="Choose NPC" [value]="vendor.selectedNpcId()" (pointerdown)="npcByPointer=true" (keydown)="npcByPointer=false" (change)="chooseNpc($any($event.target))">
-      <option value="">Choose NPC to interact</option>
+<section class="vendor-panel" [attr.aria-label]="locale.t('Town NPC')">
+  <div class="npc-select"><label for="town-npc-select">{{ locale.t('Talk to:') }}</label><select id="town-npc-select"
+      [attr.aria-label]="locale.t('Choose NPC')" [value]="vendor.selectedNpcId()" (pointerdown)="npcByPointer=true" (keydown)="npcByPointer=false" (change)="chooseNpc($any($event.target))">
+      <option value="">{{ locale.t('Choose NPC to interact') }}</option>
       <option *ngFor="let npc of vendor.npcs()" [value]="npc.id">{{vendor.localized(npc, 'name', npc.name)}}{{(vendor.npcHasNotification(npc.id)||vendor.hasUnreadMailNpcDot(npc.id)) ? ' •' : ''}}</option>
     </select></div>
-  <div class="vendor-error" *ngIf="vendor.error() && !vendor.selectedNpc()">{{vendor.error()}}</div>
+  <div class="vendor-error" *ngIf="vendor.error() && !vendor.selectedNpc()">{{locale.t(vendor.error())}}</div>
   <app-town-player-card *ngIf="!vendor.selectedNpc() && town.selectedCharacter() as player" [entry]="player" />
   <ng-container *ngIf="vendor.selectedNpc() as npc">
     <div class="npc-profile" [class.compact]="npc.types.includes('mailbox')">
@@ -19,7 +19,7 @@
     <ng-container *ngIf="npc.types.includes('respec')">
       <div class="oracle-respec">
         <p>{{vendor.localized(npc, 'monologue', npc.monologue)}}</p>
-        <strong class="oracle-cost"><img src="/assets/ui/soul-token.svg" alt=""> 600 Soul Tokens</strong>
+        <strong class="oracle-cost"><img src="/assets/ui/soul-token.svg" alt=""> {{ locale.t('600 Soul Tokens') }}</strong>
         <button type="button" class="oracle-respec-button" *ngIf="!vendor.respecConfirm()" [disabled]="vendor.busy() || (character.character()?.soulTokens ?? 0) < 600" (click)="vendor.respecError.set(null); vendor.respecConfirm.set(true)">{{vendor.locale.t('Request respec')}}</button>
         <small *ngIf="(character.character()?.soulTokens ?? 0) < 600">{{vendor.locale.t('Not enough Soul Tokens.')}}</small>
         <div class="oracle-confirm" *ngIf="vendor.respecConfirm()"><span>{{vendor.locale.t('Reset all six attributes to 5 and refund spent points for 600 Soul Tokens?')}}</span><span *ngIf="vendor.respecUnequips().length">{{vendor.locale.t('These pieces come off and go to your bag:')}} {{vendor.respecUnequips().join(', ')}}</span><span #respecRefusal class="vendor-error" role="alert" *ngIf="vendor.respecError()">{{vendor.respecError()}}</span><button type="button" [disabled]="vendor.busy()" (click)="vendor.performOracleRespec()">{{vendor.busy() ? vendor.locale.t('Working...') : vendor.locale.t('Confirm respec')}}</button><button type="button" [disabled]="vendor.busy()" (click)="vendor.respecConfirm.set(false)">{{vendor.locale.t('Cancel')}}</button></div>
@@ -98,99 +98,92 @@
     <ng-container *ngIf="npc.types.includes('mailbox')">
       <div class="mailbox-tabs">
         <button type="button" [class.active]="vendor.mailboxMode()==='inbox'"
-          (click)="vendor.mailboxMode.set('inbox')">Inbox <img *ngIf="vendor.mailboxHasNotifications()" class="notification-dot" src="/assets/ui/notification_dot.png" alt="Unread or unclaimed mail"> <b
+          (click)="vendor.mailboxMode.set('inbox')">{{ locale.t('Inbox') }} <img *ngIf="vendor.mailboxHasNotifications()" class="notification-dot" src="/assets/ui/notification_dot.png" [alt]="locale.t('Unread or unclaimed mail')"> <b
             *ngIf="vendor.mailboxUnread()">{{vendor.mailboxUnread()}}</b></button>
         <button type="button" [class.active]="vendor.mailboxMode()==='sent'"
-          (click)="vendor.mailboxMode.set('sent')">Sent</button>
+          (click)="vendor.mailboxMode.set('sent')">{{ locale.t('Sent') }}</button>
         <button type="button" [class.active]="vendor.mailboxMode()==='compose'"
-          (click)="vendor.mailboxMode.set('compose')">Compose</button>
+          (click)="vendor.mailboxMode.set('compose')">{{ locale.t('Compose') }}</button>
       </div>
       <div class="mailbox-compose" *ngIf="vendor.mailboxMode()==='compose'">
-        <label>Character name<input [value]="vendor.mailboxRecipient()"
+        <label>{{ locale.t('Character name') }}<input [value]="vendor.mailboxRecipient()"
             (input)="vendor.mailboxRecipient.set($any($event.target).value)" maxlength="16"></label>
-        <label>Subject<input [value]="vendor.mailboxSubject()"
+        <label>{{ locale.t('Subject') }}<input [value]="vendor.mailboxSubject()"
             (input)="vendor.mailboxSubject.set($any($event.target).value)" maxlength="120"></label>
-        <label>Message<textarea [value]="vendor.mailboxBody()"
+        <label>{{ locale.t('Message') }}<textarea [value]="vendor.mailboxBody()"
             (input)="vendor.mailboxBody.set($any($event.target).value)" maxlength="5000" rows="4"></textarea></label>
-        <label>Gold attachment<input type="number" min="0" max="999999999" [value]="vendor.mailboxGold()"
+        <label>{{ locale.t('Gold attachment') }}<input type="number" min="0" max="999999999" [value]="vendor.mailboxGold()"
             (input)="vendor.mailboxGold.set($any($event.target).value)"></label>
-        <div class="mail-attachment-row"><span>Item attachment</span>
+        <div class="mail-attachment-row"><span>{{ locale.t('Item attachment') }}</span>
           <div id="mail-attachment-drop" cdkDropList [cdkDropListConnectedTo]="['inventory-drop-list']"
             cdkDropListSortingDisabled (cdkDropListEntered)="mailDropHovered.set(true)"
             (cdkDropListExited)="mailDropHovered.set(false)" (cdkDropListDropped)="dropMailAttachment($event)"
             class="mail-attachment-drop" [class.has-item]="!!vendor.mailboxItemId()"
-            [class.drop-hover]="mailDropHovered()" aria-label="Drop item to attach to mail">
+            [class.drop-hover]="mailDropHovered()" [attr.aria-label]="locale.t('Drop item to attach to mail')">
             <ng-container *ngIf="mailAttachment() as attached">
               <div class="mailbox-item-icon">
                 <img [src]="vendor.catalog.itemIcon(attached.itemId)" [appEssenceGlow]="attached.instanceData" [glowItem]="attached.itemId" [alt]="vendor.itemName(attached.itemId,attached.instanceData)">
                 <b *ngIf="attached.quantity>1">{{attached.quantity}}</b>
                 <app-item-tooltip class="item-tooltip" [itemId]="attached.itemId" [instanceData]="attached.instanceData" />
-              </div><button type="button" class="mail-attachment-remove" aria-label="Remove attachment"
-                title="Remove attachment" (click)="vendor.mailboxItemId.set('')">×</button>
+              </div><button type="button" class="mail-attachment-remove" [attr.aria-label]="locale.t('Remove attachment')"
+                [title]="locale.t('Remove attachment')" (click)="vendor.mailboxItemId.set('')">×</button>
             </ng-container>
           </div>
-          <small class="mail-attachment-hint" *ngIf="!vendor.mailboxItemId()">Drag a stack here. Attach the whole
-            stack.</small>
+          <small class="mail-attachment-hint" *ngIf="!vendor.mailboxItemId()">{{ locale.t('Drag a stack here. Attach the whole stack.') }}</small>
         </div>
-        <button type="button" [disabled]="vendor.mailboxBusy()" (click)="vendor.sendPlayerMail()">Review &amp;
-          Send</button>
+        <button type="button" [disabled]="vendor.mailboxBusy()" (click)="vendor.sendPlayerMail()">{{ locale.t('Review & Send') }}</button>
       </div>
       <div class="mailbox-list" *ngIf="vendor.mailboxMode()!=='compose'">
         <button type="button"
           *ngFor="let mail of (vendor.mailboxMode()==='inbox'?vendor.mailboxInbox():vendor.mailboxSent())"
           class="mailbox-message" [class.unread]="vendor.mailboxMode()==='inbox'&&!mail.isRead"
           (click)="openMail(mail)">
-          <span class="mailbox-message-counterpart">{{vendor.mailboxMode()==='inbox'?mail.senderName:'To
-            '+mail.recipientName}}</span>
-          <strong class="mailbox-message-subject">{{mail.subject}} <img *ngIf="vendor.mailboxMode()==='inbox'&&vendor.mailNeedsAttention(mail)" class="notification-dot" src="/assets/ui/notification_dot.png" alt="Unread or unclaimed"></strong>
+          <span class="mailbox-message-counterpart">{{vendor.mailboxMode()==='inbox'?locale.t(mail.senderName):locale.fill('To {name}', {name: mail.recipientName})}}</span>
+          <strong class="mailbox-message-subject">{{locale.t(mail.subject)}} <img *ngIf="vendor.mailboxMode()==='inbox'&&vendor.mailNeedsAttention(mail)" class="notification-dot" src="/assets/ui/notification_dot.png" [alt]="locale.t('Unread or unclaimed')"></strong>
           <span class="mailbox-message-item" *ngIf="mail.itemId"><span class="mailbox-item-icon">
               <img [src]="vendor.catalog.itemIcon(mail.itemId)" [appEssenceGlow]="mail.itemInstanceData" [glowItem]="mail.itemId" [alt]="vendor.itemName(mail.itemId,mail.itemInstanceData)">
               <b *ngIf="mail.quantity>1">{{mail.quantity}}</b>
               <app-item-tooltip class="item-tooltip" [itemId]="mail.itemId" [instanceData]="mail.itemInstanceData" />
             </span></span>
         </button>
-        <p *ngIf="!(vendor.mailboxMode()==='inbox'?vendor.mailboxInbox():vendor.mailboxSent()).length">No messages.</p>
+        <p *ngIf="!(vendor.mailboxMode()==='inbox'?vendor.mailboxInbox():vendor.mailboxSent()).length">{{ locale.t('No messages.') }}</p>
       </div>
 
       <div class="mailbox-modal-backdrop" *ngIf="openedMail() as mail" (click)="closeMail()">
         <section class="mailbox-modal" role="dialog" aria-modal="true" aria-labelledby="mailbox-modal-subject"
           (click)="$event.stopPropagation()">
           <header class="mailbox-modal-header">
-            <div><small>{{vendor.mailboxMode()==='inbox'?'INBOX MESSAGE':'SENT MESSAGE'}}</small>
-              <h2 id="mailbox-modal-subject">{{mail.subject}}</h2>
-            </div><button type="button" class="mailbox-modal-close" aria-label="Close message"
+            <div><small>{{locale.t(vendor.mailboxMode()==='inbox'?'INBOX MESSAGE':'SENT MESSAGE')}}</small>
+              <h2 id="mailbox-modal-subject">{{locale.t(mail.subject)}}</h2>
+            </div><button type="button" class="mailbox-modal-close" [attr.aria-label]="locale.t('Close message')"
               (click)="closeMail()">×</button>
           </header>
-          <p class="mailbox-modal-meta"><strong>{{vendor.mailboxMode()==='inbox'?'From':'To'}}:</strong>
-            {{vendor.mailboxMode()==='inbox'?mail.senderName:mail.recipientName}}<br><strong>Sent:</strong>
-            {{mail.createdAt | date:'medium'}}<br><strong>Expires:</strong> {{mail.expiresAt | date:'medium'}}</p>
-          <div class="mailbox-modal-body">{{mail.body}}</div>
+          <p class="mailbox-modal-meta"><strong>{{locale.t(vendor.mailboxMode()==='inbox'?'From:':'To:')}}</strong>
+            {{vendor.mailboxMode()==='inbox'?locale.t(mail.senderName):mail.recipientName}}<br><strong>{{ locale.t('Sent:') }}</strong>
+            {{mail.createdAt | date:'medium'}}<br><strong>{{ locale.t('Expires:') }}</strong> {{mail.expiresAt | date:'medium'}}</p>
+          <div class="mailbox-modal-body">{{locale.t(mail.body)}}</div>
           <div class="mailbox-modal-attachments" *ngIf="mail.itemId||mail.attachedGold">
             <div class="mailbox-modal-attachment" *ngIf="mail.itemId"><span class="mailbox-item-icon"><img
                   [src]="vendor.catalog.itemIcon(mail.itemId)" [appEssenceGlow]="mail.itemInstanceData" [glowItem]="mail.itemId" [alt]="vendor.itemName(mail.itemId,mail.itemInstanceData)"><b
-                  *ngIf="mail.quantity>1">{{mail.quantity}}</b><app-item-tooltip class="item-tooltip" [itemId]="mail.itemId" [instanceData]="mail.itemInstanceData" /></span><span><strong [class]="vendor.catalog.itemTitleClass(mail.itemId,mail.itemInstanceData)">{{vendor.itemName(mail.itemId,mail.itemInstanceData)}}</strong><small>Quantity:
-                  {{mail.quantity}}</small></span></div>
-            <div class="mailbox-modal-attachment" *ngIf="mail.attachedGold"><img src="/assets/ui/coin.svg" alt="Gold"
-                width="28" height="28"><span><strong>{{mail.attachedGold | number}} gold</strong><small>Gold
-                  attachment</small></span></div>
+                  *ngIf="mail.quantity>1">{{mail.quantity}}</b><app-item-tooltip class="item-tooltip" [itemId]="mail.itemId" [instanceData]="mail.itemInstanceData" /></span><span><strong [class]="vendor.catalog.itemTitleClass(mail.itemId,mail.itemInstanceData)">{{vendor.itemName(mail.itemId,mail.itemInstanceData)}}</strong><small>{{locale.fill('Quantity: {n}', {n: mail.quantity})}}</small></span></div>
+            <div class="mailbox-modal-attachment" *ngIf="mail.attachedGold"><img src="/assets/ui/coin.svg" [alt]="locale.t('Gold')"
+                width="28" height="28"><span><strong>{{locale.fill('{n} gold', {n: locale.formatNumber(mail.attachedGold ?? 0)})}}</strong><small>{{ locale.t('Gold attachment') }}</small></span></div>
           </div>
-          <p class="mailbox-modal-meta" *ngIf="mail.attachmentsCollected">Attachments have already been collected.</p>
+          <p class="mailbox-modal-meta" *ngIf="mail.attachmentsCollected">{{ locale.t('Attachments have already been collected.') }}</p>
           <div class="mailbox-delete-confirm" *ngIf="mailboxDeleteConfirm()">
-            <p>Delete this {{vendor.mailboxMode()==='sent'?'sent copy':'message'}}? This cannot be undone.</p>
-            <div class="mailbox-confirm-actions"><button type="button" (click)="mailboxDeleteConfirm.set(false)">Keep
-                message</button><button type="button" class="primary" [disabled]="vendor.mailboxBusy()"
-                (click)="confirmDeleteOpenedMail()">Delete permanently</button></div>
+            <p>{{locale.t(vendor.mailboxMode()==='sent'?'Delete this sent copy? This cannot be undone.':'Delete this message? This cannot be undone.')}}</p>
+            <div class="mailbox-confirm-actions"><button type="button" (click)="mailboxDeleteConfirm.set(false)">{{ locale.t('Keep message') }}</button><button type="button" class="primary" [disabled]="vendor.mailboxBusy()"
+                (click)="confirmDeleteOpenedMail()">{{ locale.t('Delete permanently') }}</button></div>
           </div>
           <footer class="mailbox-modal-actions" *ngIf="!mailboxDeleteConfirm()">
-            <button type="button" (click)="closeMail()">Close</button>
+            <button type="button" (click)="closeMail()">{{ locale.t('Close') }}</button>
             <button type="button"
               *ngIf="vendor.mailboxMode()==='inbox'&&(mail.itemId||mail.attachedGold)&&!mail.attachmentsCollected"
-              class="primary" [disabled]="vendor.mailboxBusy()" (click)="collectOpenedMail()">Collect
-              attachments</button>
+              class="primary" [disabled]="vendor.mailboxBusy()" (click)="collectOpenedMail()">{{ locale.t('Collect attachments') }}</button>
             <button type="button" [disabled]="vendor.mailboxBusy()"
-              (click)="requestDeleteOpenedMail()">{{vendor.mailboxMode()==='sent'?'Delete sent copy':'Delete'}}</button>
+              (click)="requestDeleteOpenedMail()">{{locale.t(vendor.mailboxMode()==='sent'?'Delete sent copy':'Delete')}}</button>
           </footer>
-          <p class="mailbox-error" *ngIf="vendor.error()">{{vendor.error()}}</p>
+          <p class="mailbox-error" *ngIf="vendor.error()">{{locale.t(vendor.error())}}</p>
         </section>
       </div>
 
@@ -199,23 +192,19 @@
         <section class="mailbox-confirm-modal" role="dialog" aria-modal="true"
           aria-labelledby="mailbox-send-confirm-title" (click)="$event.stopPropagation()">
           <header class="mailbox-confirm-header">
-            <div><small>MAILBOX</small>
-              <h2 id="mailbox-send-confirm-title">Confirm sending</h2>
-            </div><button type="button" class="mailbox-modal-close" aria-label="Close confirmation"
+            <div><small>{{ locale.t('MAILBOX') }}</small>
+              <h2 id="mailbox-send-confirm-title">{{ locale.t('Confirm sending') }}</h2>
+            </div><button type="button" class="mailbox-modal-close" [attr.aria-label]="locale.t('Close confirmation')"
               (click)="vendor.mailboxSendConfirm.set(false)">×</button>
           </header>
           <div class="mailbox-confirm-summary">
-            <span>Recipient</span><strong>{{vendor.mailboxRecipient()}}</strong><span>Subject</span><strong>{{vendor.mailboxSubject()}}</strong><span>Message</span><span>{{vendor.mailboxBody()}}</span><ng-container
-              *ngIf="mailAttachment() as attached"><span>Item
-                attachment</span><strong>{{vendor.itemName(attached.itemId,attached.instanceData)}} ×
-                {{attached.quantity}}</strong></ng-container><ng-container *ngIf="mailboxGoldAmount()>0"><span>Gold
-                attachment</span><strong>{{mailboxGoldAmount() | number}} gold</strong></ng-container></div>
-          <p class="mailbox-modal-meta">The attached gold and complete item stack will be transferred when the message
-            is sent. This action cannot be undone.</p>
-          <div class="mailbox-confirm-actions"><button type="button" (click)="vendor.mailboxSendConfirm.set(false)">Go
-              back</button><button type="button" class="primary" [disabled]="vendor.mailboxBusy()"
-              (click)="vendor.sendPlayerMail(true)">Send mail</button></div>
-          <p class="mailbox-error" *ngIf="vendor.error()">{{vendor.error()}}</p>
+            <span>{{ locale.t('Recipient') }}</span><strong>{{vendor.mailboxRecipient()}}</strong><span>{{ locale.t('Subject') }}</span><strong>{{vendor.mailboxSubject()}}</strong><span>{{ locale.t('Message') }}</span><span>{{vendor.mailboxBody()}}</span><ng-container
+              *ngIf="mailAttachment() as attached"><span>{{ locale.t('Item attachment') }}</span><strong>{{vendor.itemName(attached.itemId,attached.instanceData)}} ×
+                {{attached.quantity}}</strong></ng-container><ng-container *ngIf="mailboxGoldAmount()>0"><span>{{ locale.t('Gold attachment') }}</span><strong>{{locale.fill('{n} gold', {n: locale.formatNumber(mailboxGoldAmount())})}}</strong></ng-container></div>
+          <p class="mailbox-modal-meta">{{ locale.t('The attached gold and complete item stack will be transferred when the message is sent. This action cannot be undone.') }}</p>
+          <div class="mailbox-confirm-actions"><button type="button" (click)="vendor.mailboxSendConfirm.set(false)">{{ locale.t('Go back') }}</button><button type="button" class="primary" [disabled]="vendor.mailboxBusy()"
+              (click)="vendor.sendPlayerMail(true)">{{ locale.t('Send mail') }}</button></div>
+          <p class="mailbox-error" *ngIf="vendor.error()">{{locale.t(vendor.error())}}</p>
         </section>
       </div>
     </ng-container>
@@ -237,14 +226,14 @@
 
     <div class="cooking-overlay" *ngIf="vendor.cookingModal() && npc.id==='uncle_phillip'"
       (click)="vendor.closeCooking()">
-      <section class="cooking-modal" role="dialog" aria-modal="true" aria-label="Cooking"
+      <section class="cooking-modal" role="dialog" aria-modal="true" [attr.aria-label]="locale.t('Cooking')"
         (click)="$event.stopPropagation()">
         <header class="cooking-modal-header">
-          <div><small>UNCLE PHILLIP'S KITCHEN</small>
-            <h2>{{vendor.t('Cooking')}}</h2><span>Level {{vendor.cookingState()?.progress?.level ?? 1}} ·
+          <div><small>{{ locale.t('UNCLE PHILLIP\'S KITCHEN') }}</small>
+            <h2>{{vendor.t('Cooking')}}</h2><span>{{locale.fill('Level {n}', {n: vendor.cookingState()?.progress?.level ?? 1})}} ·
               {{vendor.cookingState()?.progress?.xpIntoLevel ?? 0}} / {{vendor.cookingState()?.progress?.xpToNextLevel
               ?? 100}} XP</span>
-          </div><button type="button" aria-label="Close Cooking" (click)="vendor.closeCooking()">×</button>
+          </div><button type="button" [attr.aria-label]="locale.t('Close Cooking')" (click)="vendor.closeCooking()">×</button>
         </header>
         <div class="cooking-session" *ngIf="vendor.cookingState()?.session as session">
           <div class="cooking-session-row"><strong>{{vendor.t('Cooking')}} {{vendor.catalog.craftItemName(session.outputItemId)}} · {{(session.completedQuantity ?? 0) + 1}} / {{session.quantity ?? 1}}</strong><span>{{vendor.cookingRemaining()}}s</span></div>
@@ -258,17 +247,15 @@
               <img [src]="vendor.catalog.itemIcon(recipe.outputItemId)" [alt]="recipe.name" class="cooking-food-icon">
               <ng-container *ngTemplateOutlet="craftItemDetails;context:{itemId:recipe.outputItemId}" />
             </div>
-            <div class="cooking-recipe-info"><strong class="craft-item-name" tabindex="0">{{vendor.catalog.craftItemName(recipe.outputItemId)}}<ng-container *ngTemplateOutlet="craftItemDetails;context:{itemId:recipe.outputItemId}" /></strong><span class="cooking-required">Cooking Lv.
-                {{recipe.requiredLevel}} · {{recipe.xpReward}} XP</span><span class="cooking-ingredients">
+            <div class="cooking-recipe-info"><strong class="craft-item-name" tabindex="0">{{vendor.catalog.craftItemName(recipe.outputItemId)}}<ng-container *ngTemplateOutlet="craftItemDetails;context:{itemId:recipe.outputItemId}" /></strong><span class="cooking-required">{{locale.fill('Cooking Lv. {n}', {n: recipe.requiredLevel})}} · {{recipe.xpReward}} XP</span><span class="cooking-ingredients">
                 <ng-container *ngFor="let ingredient of recipe.ingredients;let last=last">
                   <span class="cooking-ingredient-item" tabindex="0">{{ingredient.quantity}} {{vendor.itemName(ingredient.itemId)}}
-                    ({{ingredient.available}} {{vendor.t('Available')}}<ng-container *ngIf="ingredient.owned > ingredient.available"> / {{ingredient.owned}} owned</ng-container>)
+                    ({{ingredient.available}} {{vendor.t('Available')}}<ng-container *ngIf="ingredient.owned > ingredient.available"> / {{locale.fill('{n} owned', {n: ingredient.owned})}}</ng-container>)
                     <ng-container *ngTemplateOutlet="craftItemDetails;context:{itemId:ingredient.itemId}" />
                   </span>{{last?'':' · '}}
-                </ng-container></span><span *ngIf="!recipe.canReserveOutput" class="cooking-warning">Not enough
-                inventory space</span><span *ngIf="recipe.availability === 'future'" class="cooking-warning">{{vendor.t('Future content — unavailable')}}</span><span *ngIf="recipe.unlocked && !recipe.hasIngredients"
-                class="cooking-warning">{{vendor.t('Missing ingredients')}}<ng-container *ngIf="vendor.cookingState()?.session || vendor.cookingState()?.otherSessionActive"> (some may be reserved for an active session)</ng-container></span><span *ngIf="!recipe.unlocked"
-                class="cooking-locked-label">Unlock at Cooking level {{recipe.requiredLevel}}</span></div>
+                </ng-container></span><span *ngIf="!recipe.canReserveOutput" class="cooking-warning">{{ locale.t('Not enough inventory space') }}</span><span *ngIf="recipe.availability === 'future'" class="cooking-warning">{{vendor.t('Future content — unavailable')}}</span><span *ngIf="recipe.unlocked && !recipe.hasIngredients"
+                class="cooking-warning">{{vendor.t('Missing ingredients')}}<ng-container *ngIf="vendor.cookingState()?.session || vendor.cookingState()?.otherSessionActive"> {{ locale.t('(some may be reserved for an active session)') }}</ng-container></span><span *ngIf="!recipe.unlocked"
+                class="cooking-locked-label">{{locale.fill('Unlock at Cooking level {n}', {n: recipe.requiredLevel})}}</span></div>
             <app-craft-quantity *ngIf="recipe.available && !vendor.cookingState()?.session"
               [label]="vendor.t('Quantity')" [max]="recipe.maxCookQuantity" [value]="vendor.cookingQuantity(recipe)"
               [disabled]="vendor.busy()" (valueChange)="vendor.setCookingQuantity(recipe,$event)" />
@@ -295,7 +282,7 @@
           <div class="cooking-progress"><i [style.width.%]="vendor.professionPercent()"></i></div>
           <button type="button" class="cooking-cancel" (click)="vendor.cancelProfession()" [disabled]="vendor.busy()">{{vendor.t('Cancel')}}</button>
         </div>
-        <nav *ngIf="vendor.professionType()==='alchemy'" aria-label="Alchemy categories" style="display:flex;flex-wrap:wrap;gap:8px;margin:0 0 12px;padding-bottom:10px;border-bottom:1px solid #493521">
+        <nav *ngIf="vendor.professionType()==='alchemy'" [attr.aria-label]="locale.t('Alchemy categories')" style="display:flex;flex-wrap:wrap;gap:8px;margin:0 0 12px;padding-bottom:10px;border-bottom:1px solid #493521">
           <button type="button" [style.border-color]="vendor.alchemyCategory()==='potions'?'#c59a52':'#59432b'" [style.background]="vendor.alchemyCategory()==='potions'?'linear-gradient(180deg,#4b351c,#2a1b0d)':'linear-gradient(180deg,#21170f,#130e0a)'" [style.color]="vendor.alchemyCategory()==='potions'?'#f1d18c':'#b7a17b'" (click)="vendor.setAlchemyCategory('potions')" style="flex:1;padding:10px 14px;border:1px solid #59432b;font:bold 13px Georgia;letter-spacing:1px;text-transform:uppercase;cursor:pointer">{{vendor.t('Potions')}}</button>
           <button type="button" [style.border-color]="vendor.alchemyCategory()==='tonics'?'#c59a52':'#59432b'" [style.background]="vendor.alchemyCategory()==='tonics'?'linear-gradient(180deg,#4b351c,#2a1b0d)':'linear-gradient(180deg,#21170f,#130e0a)'" [style.color]="vendor.alchemyCategory()==='tonics'?'#f1d18c':'#b7a17b'" (click)="vendor.setAlchemyCategory('tonics')" style="flex:1;padding:10px 14px;border:1px solid #59432b;font:bold 13px Georgia;letter-spacing:1px;text-transform:uppercase;cursor:pointer">{{vendor.t('Tonics')}}</button>
           <button type="button" [style.border-color]="vendor.alchemyCategory()==='super_tonics'?'#c59a52':'#59432b'" [style.background]="vendor.alchemyCategory()==='super_tonics'?'linear-gradient(180deg,#4b351c,#2a1b0d)':'linear-gradient(180deg,#21170f,#130e0a)'" [style.color]="vendor.alchemyCategory()==='super_tonics'?'#f1d18c':'#b7a17b'" (click)="vendor.setAlchemyCategory('super_tonics')" style="flex:1;padding:10px 14px;border:1px solid #59432b;font:bold 13px Georgia;letter-spacing:1px;text-transform:uppercase;cursor:pointer">{{vendor.t('Super Tonics')}}</button>
@@ -331,7 +318,7 @@
     <div class="cooking-overlay refinement-overlay" *ngIf="vendor.refinementModal()" (click)="vendor.closeRefinement()">
       <section class="cooking-modal refinement-modal" role="dialog" aria-modal="true" (click)="$event.stopPropagation()">
         <header class="cooking-modal-header">
-          <div><small>WHITESMITH SPITZ</small><h2>{{vendor.t('Refinement')}}</h2></div>
+          <div><small>{{ locale.t('WHITESMITH SPITZ') }}</small><h2>{{vendor.t('Refinement')}}</h2></div>
           <button type="button" [attr.aria-label]="vendor.t('Close')" (click)="vendor.closeRefinement()">×</button>
         </header>
         <div class="refinement-workbench">
@@ -367,7 +354,7 @@
               {{vendor.t('Use Divine Shard')}}<ng-container *ngTemplateOutlet="craftItemDetails;context:{itemId:'mat_divine_shard'}" />
             </label>
             <div class="refinement-bliss-count" tabindex="0" [attr.aria-label]="vendor.t('Bliss Stones available')">
-              <img src="/assets/ui/items/svg-noframe/materials/bliss_stone.apng" alt="Bliss Stone">
+              <img src="/assets/ui/items/svg-noframe/materials/bliss_stone.apng" [alt]="locale.t('Bliss Stone')">
               <span>{{vendor.totalOwned('mat_bliss_stone')}}</span><ng-container *ngTemplateOutlet="craftItemDetails;context:{itemId:'mat_bliss_stone'}" />
             </div>
           </div>
@@ -398,10 +385,10 @@
         <p *ngIf="!vendor.refinementPreview()">{{vendor.refinableInventoryRows().length ? vendor.t('Select equipment') : vendor.t('No equipment available for refinement')}}</p>
           </section>
         </div>
-        <p class="vendor-error" *ngIf="vendor.error()">{{vendor.error()}}</p>
+        <p class="vendor-error" *ngIf="vendor.error()">{{locale.t(vendor.error())}}</p>
       </section>
     </div>
 
-    <div class="vendor-error" *ngIf="vendor.error() && !(vendor.talkOnScreen() && vendor.talkError())">{{vendor.error()}}</div>
+    <div class="vendor-error" *ngIf="vendor.error() && !(vendor.talkOnScreen() && vendor.talkError())">{{locale.t(vendor.error())}}</div>
   </ng-container>
 </section>

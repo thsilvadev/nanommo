@@ -1,5 +1,5 @@
 <section class="panel summary">
-  <div class="panel-title"><span>CHARACTER</span></div>
+  <div class="panel-title"><span>{{ locale.t('CHARACTER') }}</span></div>
   <div class="paper-doll">
     <div class="equip-column equip-column-left">
       <div *ngFor="let slot of leftEquipmentSlots" [class.focused]="isSlotFocused(slot.key)" class="equip-slot"
@@ -58,7 +58,7 @@
   </div>
   <div class="resource-bars">
     <div class="level">
-      <h2><app-emblem-icon [emblem]="character.character()?.selectedEmblem" /> {{character.character()?.name||'Loading...'}} <span>Lv. {{character.character()?.level||'—'}}</span></h2>
+      <h2><app-emblem-icon [emblem]="character.character()?.selectedEmblem" /> {{character.character()?.name||locale.t('Loading...')}} <span>{{locale.fill('Lv. {level}', {level: character.character()?.level||'—'})}}</span></h2>
     </div>
     <div class="bar-row"><span>HP</span>
       <div class="bar hp"><i [style.width.%]="hpPct()"></i></div><b>{{displayHp()??'—'}}</b>
@@ -67,12 +67,12 @@
       <div class="bar sp"><i [style.width.%]="spPct()"></i></div><b>{{displaySp()??'—'}}</b>
     </div>
   </div>
-  <div class="status-reserve" aria-label="Status effects">
-    <span>STATUS</span>
+  <div class="status-reserve" [attr.aria-label]="locale.t('Status effects')">
+    <span>{{ locale.t('STATUS') }}</span>
     <app-combat-timers [timers]="timers.own()" />
   </div>
   <div class="diet-block">
-    <div class="diet-title"><span>DIET</span><label class="auto-feed" [class.locked]="autoFeedLocked()" [attr.tabindex]="autoFeedLocked() ? 0 : null" aria-describedby="auto-feed-tip"><span>Auto Feed</span><input type="checkbox"
+    <div class="diet-title"><span>{{ locale.t('DIET') }}</span><label class="auto-feed" [class.locked]="autoFeedLocked()" [attr.tabindex]="autoFeedLocked() ? 0 : null" aria-describedby="auto-feed-tip"><span>{{ locale.t('Auto Feed') }}</span><input type="checkbox"
           [checked]="character.character()?.autoFeed" [disabled]="autoFeedLocked()" (change)="toggleAutoFeed($event)"><i></i></label>
       <p id="auto-feed-tip" class="auto-feed-tip" role="tooltip">
         @if (autoFeedLocked()) { <strong>{{locale.t('Auto Feed is locked')}}</strong>{{locale.t('To unlock it, cook your first food. Talk to Uncle Phillip in Sierra Village: one wheat makes one bread.')}} }
@@ -88,10 +88,10 @@
           <div class="diet-stars">{{dietStars(index)}}</div>
           <div class="diet-timer">{{dietTimerLabel(index)}}</div>
           <app-item-tooltip class="item-tooltip diet-tooltip" [itemId]="food.itemId" [rows]="dietTooltipLines(index)" />
-        </ng-container><ng-template #emptyFood><img src="/assets/ui/character-slots/food.png" alt="Empty food slot"></ng-template></div>
+        </ng-container><ng-template #emptyFood><img src="/assets/ui/character-slots/food.png" [alt]="locale.t('Empty food slot')"></ng-template></div>
     </div>
   </div>
   <div class="food-state" [class.hungry]="foodLabel().startsWith('HUNGRY')"
     [class.satisfied]="foodLabel().startsWith('SATISFIED')" [class.full]="foodLabel().startsWith('FULL')">
-    {{foodLabel()}}</div>
+    {{locale.t(foodLabel())}}</div>
 </section>

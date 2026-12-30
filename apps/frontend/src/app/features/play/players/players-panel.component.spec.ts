@@ -8,6 +8,7 @@ import { CharacterStore } from '../../../core/game.store';
 import { LocaleService } from '../../../core/locale.service';
 import { MapPlayersStore } from '../../../core/map-players.store';
 import { PartyStore } from '../../../core/party.store';
+import { SocialStore } from '../../../core/social.store';
 import { ChatDraftStore } from '../chat/chat-draft.store';
 import { inviteState } from './invite-state';
 import { PlayersButtonComponent } from './players-button.component';
@@ -80,10 +81,27 @@ describe('PlayersPanelComponent', () => {
   it('shows who is here, a group as one block, offline without buttons', async () => {
     await open();
     expect(rows()).toEqual(['Ana Lv 12 · Solo', 'Bia Lv 12 · In a group', 'Caio Lv 12 · In a group', 'Duda Lv 12 · Solo · offline']);
-    expect(Array.from(el.querySelectorAll('li')).map((row) => row.querySelectorAll('button').length)).toEqual([2, 2, 2, 0]);
+    expect(Array.from(el.querySelectorAll('li')).map((row) => row.querySelectorAll('button').length)).toEqual([3, 3, 3, 0]);
     expect(Array.from(el.querySelectorAll('li')).map((row) => row.classList.contains('with-previous'))).toEqual([false, false, true, false]);
     expect(el.querySelector('.offline strong')!.textContent).toBe('Duda');
     expect(el.matches(':popover-open')).withContext('over the open windows').toBeTrue();
+  });
+
+  it('asks who is not a friend yet to be one, once', async () => {
+    const asked: string[] = [], friends = signal(['bia']);
+    const social = TestBed.inject(SocialStore);
+    spyOn(social, 'isFriend').and.callFake((id: string) => friends().includes(id));
+    spyOn(social, 'isBlocked').and.callFake((id: any) => id === 'caio');
+    spyOn(social, 'addFriend').and.callFake(async (name: string) => { asked.push(name); return ok; });
+    await open();
+    const buttons = () => Array.from(el.querySelectorAll<HTMLButtonElement>('.befriend'));
+    expect(buttons().map((button) => button.title)).withContext('not a friend, not somebody I blocked').toEqual(['Ask Ana to be your friend']);
+    ok = false; buttons()[0].click(); await settle();
+    expect(buttons()[0].disabled).withContext('refused: can try again').toBeFalse();
+    ok = true; buttons()[0].click(); await settle();
+    expect([asked, buttons()[0].disabled, buttons()[0].title]).toEqual([['Ana', 'Ana'], true, 'Friend request sent to Ana.']);
+    friends.set(['ana', 'bia']); await settle();
+    expect(buttons().length).toBe(0);
   });
 
   it('starts a private message', async () => {
