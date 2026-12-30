@@ -408,7 +408,7 @@ export class VendorStore {
     if(selectedAttachment && this.item(attachedItemId)?.questOnly===true){this.error.set('Quest-only items cannot be attached to Mail');return;}
     if(selectedAttachment?.instanceData?.questReward?.marketTradable===false){this.error.set('Quest-reward items cannot be attached to Mail');return;}
     // Attach the complete selected Inventory stack. For a partial attachment, the player
-    // can split the stack first using the inventory's Ctrl+click workflow.
+    // can split the stack first using the inventory's Shift+click workflow.
     const attachedItemQuantity=selectedAttachment?Number(selectedAttachment.quantity):0;
     if(!recipientName||!subject||!body){this.error.set('Recipient, subject, and message are required');return;}
     if(!Number.isSafeInteger(attachedGold)||attachedGold<0){this.error.set('Gold attachment must be a non-negative integer');return;}

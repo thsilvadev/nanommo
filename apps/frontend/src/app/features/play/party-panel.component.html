@@ -46,7 +46,7 @@
       <button type="button" [disabled]="party.busy()" (click)="party.cancelInvite(invite.id)">{{locale.t(invite.candidateId===character.character()?.id?'Decline':'Cancel')}}</button>
     </div>
   </article>
-  <p class="party-error" role="alert" *ngIf="party.error()">{{locale.t(party.lastErrorCode() || party.error())}} <button type="button" (click)="party.refresh()">{{locale.t('Retry')}}</button></p>
+  <p class="party-error" role="alert" *ngIf="party.error()">{{partyError()}} <button type="button" (click)="party.refresh()">{{locale.t('Retry')}}</button></p>
 </section>
 
 <ng-template #kindBadge>

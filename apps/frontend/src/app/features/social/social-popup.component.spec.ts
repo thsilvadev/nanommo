@@ -4,21 +4,24 @@ import { CharacterStore } from '../../core/game.store';
 import { LocaleService } from '../../core/locale.service';
 import { PartyStore } from '../../core/party.store';
 import { UiClockService } from '../../core/ui-clock.service';
-import { PartyInvitePopupComponent } from './party-invite-popup.component';
+import { SocialStore } from '../../core/social.store';
+import { SocialPopupComponent } from './social-popup.component';
 
-describe('PartyInvitePopupComponent', () => {
+describe('SocialPopupComponent', () => {
   const now = Date.parse('2026-11-26T20:00:00Z');
   const invites = signal<any[]>([]);
   const store = { invites, busy: signal(false), accept: jasmine.createSpy('accept'), cancelInvite: jasmine.createSpy('cancelInvite') };
+  const social = { request: signal<any>(null), busy: signal(false), answer: jasmine.createSpy('answer') };
   const offer = (extra: any = {}) => ({ id: 'inv', inviterId: 'x', candidateId: 'hero', inviterName: 'Xena', status: 'offered', expiresAt: new Date(now + 45_000).toISOString(), mode: 'manual', ...extra });
 
   beforeEach(() => {
-    invites.set([]);
+    invites.set([]); social.request.set(null); social.answer.calls.reset();
     store.accept.calls.reset(); store.cancelInvite.calls.reset();
     TestBed.configureTestingModule({
-      imports: [PartyInvitePopupComponent],
+      imports: [SocialPopupComponent],
       providers: [
         { provide: PartyStore, useValue: store },
+        { provide: SocialStore, useValue: social },
         { provide: CharacterStore, useValue: { character: () => ({ id: 'hero' }) } },
         { provide: LocaleService, useValue: { t: (v: string) => v } },
         { provide: UiClockService, useValue: { now: signal(now) } },
@@ -26,7 +29,7 @@ describe('PartyInvitePopupComponent', () => {
     });
   });
 
-  function render() { const f = TestBed.createComponent(PartyInvitePopupComponent); f.detectChanges(); return f; }
+  function render() { const f = TestBed.createComponent(SocialPopupComponent); f.detectChanges(); return f; }
 
   it('shows an offer addressed to me with accept and decline', () => {
     invites.set([offer()]);
@@ -55,6 +58,19 @@ describe('PartyInvitePopupComponent', () => {
 
   it('shows nothing for invites I sent, accepted ones or expired offers', () => {
     invites.set([offer({ inviterId: 'hero', candidateId: 'y' }), offer({ status: 'accepted' }), offer({ expiresAt: new Date(now - 1).toISOString() })]);
+    expect(render().nativeElement.querySelector('.invite-popup')).toBeNull();
+  });
+
+  it('shows a friend request the same way, with the seconds left and no bar', () => {
+    social.request.set({ id: 'f', name: 'Ana', expiresAt: new Date(now + 12_000).toISOString() });
+    const el: HTMLElement = render().nativeElement;
+    expect(el.querySelector('p')!.textContent).toBe('Ana sent you a friend request.');
+    expect(el.querySelector('small')!.textContent).toBe('12s');
+    expect(el.querySelector('progress, [role=progressbar]')).toBeNull();
+    const [accept, decline] = Array.from(el.querySelectorAll('button')) as HTMLButtonElement[];
+    accept.click(); decline.click();
+    expect(social.answer.calls.allArgs()).toEqual([[true], [false]]);
+    social.request.set({ id: 'f', name: 'Ana', expiresAt: new Date(now - 1).toISOString() });
     expect(render().nativeElement.querySelector('.invite-popup')).toBeNull();
   });
 });

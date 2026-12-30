@@ -335,7 +335,7 @@
 /* Town scene (map | house toggle). The scene fills the viewport under the map head. */
 .map-buttons { position: absolute; right: 18px; top: 18px; z-index: 6; display: grid; justify-items: center; gap: 10px; }
 /* A low browser window: two by two, or the last ones would run under the chat. */
-@media (max-height: 710px) {
+@media (max-height: 755px) {
   .map-buttons { grid-template-columns: 40px 40px; justify-content: center; }
   .map-buttons > :not(app-window-button) { grid-column: 1 / -1; }
 }

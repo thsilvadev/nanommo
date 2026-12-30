@@ -6,6 +6,7 @@ import type { Subscription } from 'rxjs';
 import { isNpcInSeason, TOWN_WANDERER_NPC_IDS, mulberry32Seed, type TownRosterEntry } from '@nanommo/shared';
 import { GameAudioService } from '../../../shared/game-audio.service';
 import { CatalogService } from '../../../core/catalog.service';
+import { chatPlainText } from '../../../core/chat-items';
 import { CharacterStore } from '../../../core/game.store';
 import { LocaleService } from '../../../core/locale.service';
 import { PartyStore } from '../../../core/party.store';
@@ -154,7 +155,7 @@ export class TownSceneComponent implements OnInit, OnDestroy {
       host.addEventListener('wheel', wheel, { passive: false });
       this.listeners.push(() => host.removeEventListener('pointermove', move), () => host.removeEventListener('wheel', wheel));
       this.breakSubscription = this.town.vaseBreaks.subscribe((b) => this.onVaseBroken(b.vaseId, b.byCharacterId, b.prize));
-      this.speechSubscription = this.town.speech.subscribe((s) => this.runtime()?.say(s.characterId, s.message));
+      this.speechSubscription = this.town.speech.subscribe((s) => this.runtime()?.say(s.characterId, chatPlainText(s.message, s.items, (id, data) => this.catalog.itemName(id, data))));
     });
   }
 

@@ -1,6 +1,7 @@
 import { EffectRef, Injectable, Injector, computed, effect, inject, signal } from '@angular/core';
 import { Observable, Subject, Subscription } from 'rxjs';
 import type { TownEmoteKind, TownEventSnapshot, TownEventVase, TownEventVaseBroken, TownFaunaLeg, TownRosterEntry } from '@nanommo/shared';
+import type { ChatItem } from './chat-items';
 import { GameSocketService } from './game.socket.service';
 import { CharacterStore, InventoryStore } from './game.store';
 import { ServerClockService } from './server-clock.service';
@@ -41,6 +42,9 @@ const VASE_HIT_GIVE_UP_MS = 15_000;
  * client-side guess. Positions are not here; they are derived from
  * (seed, server time) by the shared `positionAt`.
  */
+/** What someone in my town said; `items`: those behind the marks in the text. */
+export interface TownSpeech { characterId: string; message: string; items?: ChatItem[] }
+
 @Injectable({ providedIn: 'root' })
 export class TownStore {
   private readonly socket = inject(GameSocketService);
@@ -83,9 +87,9 @@ export class TownStore {
   readonly vaseEvent = this._vaseEvent.asReadonly();
   private readonly breaks = new Subject<TownEventVaseBroken>();
   readonly vaseBreaks: Observable<TownEventVaseBroken> = this.breaks.asObservable();
-  private readonly said = new Subject<{ characterId: string; message: string }>();
+  private readonly said = new Subject<TownSpeech>();
   /** Global chat lines said by someone in my town now (speech bubbles). */
-  readonly speech: Observable<{ characterId: string; message: string }> = this.said.asObservable();
+  readonly speech: Observable<TownSpeech> = this.said.asObservable();
   private vaseEndTimer: ReturnType<typeof setTimeout> | null = null;
   private selfPosition: (() => [number, number] | null) | null = null;
   private pendingHit: { vaseId: string; since: number; reapproached: boolean } | null = null;
@@ -150,11 +154,11 @@ export class TownStore {
         if (this.pendingHit?.vaseId === d.vaseId && d.byCharacterId !== this.characters.character()?.id) this.cancelPendingHit();
         this.breaks.next(d);
       }),
-      this.socket.on<{ channel?: string; senderCharacterId?: string; message?: string; type?: string; key?: string }>('chat:message').subscribe(row => {
+      this.socket.on<{ channel?: string; senderCharacterId?: string; message?: string; type?: string; key?: string; items?: ChatItem[] }>('chat:message').subscribe(row => {
         // Players' own words only (announcements carry a type/key and no sender).
         if (!row || row.channel !== 'global' || !row.senderCharacterId || row.type || row.key || typeof row.message !== 'string') return;
         if (!this._mapId() || !this._entries().some(e => e.characterId === row.senderCharacterId)) return;
-        this.said.next({ characterId: row.senderCharacterId, message: row.message });
+        this.said.next({ characterId: row.senderCharacterId, message: row.message, ...(row.items?.length ? { items: row.items } : {}) });
       }),
       this.socket.on<{ mapId: string; eventKey: string }>('town:event:ended').subscribe(d => {
         if (d?.mapId === this._mapId() && d.eventKey === this._vaseEvent()?.eventKey) this.setVaseEvent(null);

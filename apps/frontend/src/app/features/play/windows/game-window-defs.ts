@@ -45,4 +45,9 @@ export const GAME_WINDOW_DEFS: readonly GameWindowDef[] = [
     availableOn: always, defaultPosition: cascade(5),
     load: () => import('../../character/emblems-window.component').then((m) => m.EmblemsWindowComponent),
   },
+  {
+    id: 'friends', title: 'Friends', key: 'f', icon: '/assets/ui/window-friends.svg', width: 340, openByDefault: false, keepMounted: false,
+    availableOn: always, defaultPosition: cascade(6),
+    load: () => import('../../social/friends-window.component').then((m) => m.FriendsWindowComponent),
+  },
 ];

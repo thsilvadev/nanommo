@@ -1,3 +1,4 @@
+import { socialText } from '../../core/social-text';
 import { CombatTimersComponent } from './combat-timers.component';
 import { CombatTimersService } from './combat-timers.service';
 import { TooltipPositionDirective } from './tooltip-position.directive';
@@ -35,8 +36,9 @@ export class PartyPanelComponent {
   }
   readonly isLeader = computed(() => this.party.party()?.leaderCharacterId === this.character.character()?.id);
   readonly ownMember = computed(() => this.party.members().find(member => member.characterId === this.character.character()?.id));
-  /** Invites I sent, and accepted ones waiting for a battle boundary; an offer to me is the popup (PartyInvitePopupComponent). */
+  /** Invites I sent, and accepted ones waiting for a battle boundary; an offer to me is the popup (SocialPopupComponent). */
   readonly activeInvites = computed(() => this.party.invites().filter(invite => ['offered','accepted'].includes(invite.status) && !(invite.status==='offered' && invite.candidateId===this.character.character()?.id)));
+  readonly partyError = computed(() => socialText(this.locale, this.party.lastErrorCode()) ?? this.locale.t(this.party.lastErrorCode() || this.party.error()));
   resources(member: PartyMember) {
     const battle = this.party.battle();
     const projected=battle && isSharedBattleCurrent(battle,this.now()) ? sharedActorResources(battle, member.characterId, this.now()):null;

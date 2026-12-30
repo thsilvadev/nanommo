@@ -69,6 +69,7 @@ import { QuestTrackerComponent } from './quest-tracker.component';
 import { QuestGuideStore } from '../../core/quest-guide.store';
 import { WindowButtonComponent } from './windows/window-button.component';
 import { ChatNoticeService } from '../../core/chat-notice.service';
+import { ChatDraftStore } from './chat/chat-draft.store';
 import { CdkDrag, CdkDropList, CdkDropListGroup, CdkDragDrop, CdkDragStart, CdkDragPreview, CdkDragPlaceholder } from '@angular/cdk/drag-drop';
 
 /** Dragging something that goes to the bag shows the bag (closed, it cannot take the drop). Pages with their own grid keep it shut. */
@@ -183,6 +184,9 @@ export class CharacterSummary implements OnDestroy {
   freezeStatus() { return this.activeStatusEffects('character').find(status => status.id === 'freeze') ?? null; }
 
   queuedEquipmentName(slot:string) { const target=this.actions.slot(slot)?.target;if(!target?.itemId)return '';const row=this.inventory.items().find(row=>row.id===target.inventoryItemId);return this.catalog.itemName(target.itemId,row?.instanceData); }
+  private readonly draft = inject(ChatDraftStore);
+  /** Ctrl+click on something worn puts it in the chat line. */
+  onWornClick(event: MouseEvent, worn: { id: string; itemId: string; instanceData?: unknown }) { if (event.ctrlKey || event.metaKey) { event.preventDefault(); this.draft.addItem(worn); } }
   itemName(slot: string) { const e = this.equipped(slot); return e ? this.catalog.itemName(e.itemId, e.instanceData) : '' }
   itemDefinition(slot: string) { const e = this.equipped(slot); return e ? this.catalog.item(e.itemId) : null }
   itemTierClass(slot: string) { const tier = Number((this.itemDefinition(slot) as any)?.tier ?? 0); return tier >= 2 && tier <= 5 ? 'tier-' + tier : '' }
@@ -985,6 +989,7 @@ export class InventoryGrid implements OnDestroy {
     this.sortErrorTimer = setTimeout(() => { this.sortError.set(null); this.sortErrorTimer = null; }, 6000);
   }
   private readonly notices = inject(ChatNoticeService);
+  readonly draft = inject(ChatDraftStore);
   readonly menuItemId = signal<string | null>(null);
   private readonly splitItemId = signal<string | null>(null);
   readonly splitItem = computed(() => this.inventory.items().find(item => item.id === this.splitItemId()) ?? null);
@@ -1026,14 +1031,15 @@ export class InventoryGrid implements OnDestroy {
     return this.itemDefinition(item)?.questOnly !== true && this.vendor.settledTown();
   }
   canOpenMenu(item: any) {
-    return !this.itemUnavailable(item) && (this.canUse(item) || this.isEssence(item) || this.canSplit(item) || this.canEquip(item) || this.townItemActions(item));
+    return !this.itemUnavailable(item) && (this.draft.onScreen() || this.canUse(item) || this.isEssence(item) || this.canSplit(item) || this.canEquip(item) || this.townItemActions(item));
   }
   itemUnavailable(item: any) {
     return this.actions.isItemBusy(item.itemId, item.id) || this.vendor.isStaged(item.id);
   }
   onItemClick(event: MouseEvent, item: any) {
+    if (event.ctrlKey || event.metaKey) { event.preventDefault(); event.stopPropagation(); this.showInChat(item); return; }
     if (this.itemUnavailable(item)) return;
-    if (event.ctrlKey) {
+    if (event.shiftKey) {
       event.preventDefault();
       event.stopPropagation();
       this.openSplitModal(item);
@@ -1041,6 +1047,7 @@ export class InventoryGrid implements OnDestroy {
       this.toggleItemMenu(item);
     }
   }
+  showInChat(item: any) { this.menuItemId.set(null); this.draft.addItem(item); }
   toggleItemMenu(item: any) {
     if (this.canOpenMenu(item)) this.menuItemId.update(id => id === item.id ? null : item.id);
   }

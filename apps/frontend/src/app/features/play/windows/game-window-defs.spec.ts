@@ -5,7 +5,7 @@ describe('The windows of the game', () => {
   const pages = ['/play/grind', '/play/gambits', '/play/battle-logs', '/play/soul-shop', '/play/guide', '/play/patch-notes', '/play/market'];
 
   it('have the keys of the design, in the order of the buttons', () => {
-    expect(GAME_WINDOW_DEFS.map((def) => [def.id, def.key])).toEqual([['inventory', 'b'], ['character', 'c'], ['mastery', 's'], ['professions', 'p'], ['quests', 'q'], ['emblems', 'e']]);
+    expect(GAME_WINDOW_DEFS.map((def) => [def.id, def.key])).toEqual([['inventory', 'b'], ['character', 'c'], ['mastery', 's'], ['professions', 'p'], ['quests', 'q'], ['emblems', 'e'], ['friends', 'f']]);
   });
 
   it('open on every /play page, the bag not on Market, which has its own grid', () => {

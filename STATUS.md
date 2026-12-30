@@ -1,3 +1,17 @@
+### Mensagem privada, chat do grupo, amigos e bloqueio — 2026-12-29
+
+API, frontend e migration. **Sem push nem deploy. A migration `1802000000000-SocialGraph` foi escrita e não foi executada; sem ela a API não sobe.** Regra no SPEC 12.3.
+
+- **Mensagem privada:** `/pm Nome mensagem` e `/r` para responder. O campo fica rosa assim que o nome é escrito.
+- **Grupo:** em grupo, aparece Global | Grupo ao lado do campo. Quem sai com um texto pela metade precisa confirmar antes de ele ir para o Global.
+- **Item no chat:** Ctrl+clique na mochila ou no que está vestido, ou "Mostrar no chat". Quem lê vê o card do item como ele era ao enviar. Dividir a pilha passou para Shift+clique.
+- **Ler com calma:** com o chat rolado para cima, nada mais o desce; aparece "novas mensagens ↓".
+- **Janela Amigos (F)** com a aba Bloqueados; os botões também estão no card do jogador na cidade.
+- **Um convite por vez:** grupo e amizade dividem o mesmo popup. O segundo a convidar lê "Fulano está ocupado".
+- **Guia:** tópico Atalhos em Primeiros passos.
+
+**Validação:** quatro testes novos da API rodam os serviços reais em um PostgreSQL 16 descartável com um Redis de mentira (`social-blocks`, `social-friends`, `chat-private-group`, `chat-items`), e `social-module-wiring` monta os módulos no Nest. 38 testes antigos de grupo, conta e GM: só falha `party-reward-cutover`, como antes; os que pedem banco próprio foram rodados à parte, e 4 deles já estavam desatualizados. `essence-catalog` falha desde `a1041d4b` (o texto da Giant Spider não cita o nível máximo). No frontend, as specs de Play, core, torneio, personagem e shared passam, menos as que já falhavam. Build de produção. O chat, a janela e o popup foram vistos em imagem com dados de exemplo; **falta a conversa entre dois navegadores no jogo**, porque o Docker está desligado aqui.
+
 ### Iporá Beach 2, 3 e 4 e nova numeração — 2026-12-29
 
 Catálogos, textos e migration. **Sem push nem deploy. A migration `1801950000000-IporaBeachRenames` foi escrita e não foi executada; sem ela a API não sobe** (`docs/deployment/2026-12-29-ipora-beach.md`).

@@ -9,7 +9,7 @@
         <app-action-state class="corner" [state]="actions.slot(slot.key)" [detail]="queuedEquipmentName(slot.key)" />
         <ng-container *ngIf="equipped(slot.key) as eq">
           <div cdkDrag [cdkDragDisabled]="actions.isSlotBusy(slot.key)" [cdkDragData]="equipDragData(slot.key,eq)" (cdkDragStarted)="onEquipmentDragStart(eq.itemId)"
-            (cdkDragEnded)="onEquipmentDragEnd()" (dblclick)="unequip(slot.key)" class="equip-drag"><img
+            (cdkDragEnded)="onEquipmentDragEnd()" (click)="onWornClick($event,eq)" (dblclick)="unequip(slot.key)" class="equip-drag"><img
               [src]="catalog.itemIcon(eq.itemId)" [appEssenceGlow]="eq.instanceData" [glowItem]="eq.itemId" [alt]="catalog.item(eq.itemId)?.name||eq.itemId">
             <app-item-tooltip class="item-tooltip" [itemId]="eq.itemId" [instanceData]="eq.instanceData" [slot]="slot.key" [ownWorn]="true" /><ng-template
               cdkDragPreview><img class="drag-preview-icon" [src]="catalog.itemIcon(eq.itemId)"
@@ -43,7 +43,7 @@
         <app-action-state class="corner" [state]="actions.slot(slot.key)" [detail]="queuedEquipmentName(slot.key)" />
         <ng-container *ngIf="equipped(slot.key) as eq">
           <div cdkDrag [cdkDragDisabled]="actions.isSlotBusy(slot.key)" [cdkDragData]="equipDragData(slot.key,eq)" (cdkDragStarted)="onEquipmentDragStart(eq.itemId)"
-            (cdkDragEnded)="onEquipmentDragEnd()" (dblclick)="unequip(slot.key)" class="equip-drag"><img
+            (cdkDragEnded)="onEquipmentDragEnd()" (click)="onWornClick($event,eq)" (dblclick)="unequip(slot.key)" class="equip-drag"><img
               [src]="catalog.itemIcon(eq.itemId)" [appEssenceGlow]="eq.instanceData" [glowItem]="eq.itemId" [alt]="catalog.item(eq.itemId)?.name||eq.itemId">
             <app-item-tooltip class="item-tooltip" [itemId]="eq.itemId" [instanceData]="eq.instanceData" [slot]="slot.key" [ownWorn]="true" /><ng-template
               cdkDragPreview><img class="drag-preview-icon" [src]="catalog.itemIcon(eq.itemId)"
