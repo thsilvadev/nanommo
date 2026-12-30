@@ -116,11 +116,13 @@ export class TownCamera {
   /** Height of what the one in front stands on. */
   get floor(): number { return this.spot.y; }
 
-  /** Glides to the front of somebody and stays with them; null glides back to the player's own view. */
+  /** Glides to the front of somebody and stays with them, deaf to the wheel and to dragging; null glides back to the player's own view. */
   focusOn(spot: (() => FocusSpot) | null): void {
     if (!spot && !this.focus) return;
     this.from = this.shown; this.along = 0;
     this.focus = spot;
+    // Its pixel is of the view being left.
+    this.anchor = null;
     if (spot) this.spot = { ...spot() };
   }
 
@@ -145,7 +147,7 @@ export class TownCamera {
 
   /** Drag by (dx, dy) screen pixels: the ground follows the pointer. */
   pan(dxPx: number, dyPx: number): void {
-    this.focusOn(null);
+    if (this.focus) return;
     this.anchor = this.glideTo = null;
     const perPx = (2 * this.pose.distance * Math.tan(VFOV / 2)) / this.viewH;
     this.target.addScaledVector(GROUND_RIGHT, -dxPx * perPx);
@@ -161,7 +163,7 @@ export class TownCamera {
    */
   zoomBy(factor: number, atPx?: [number, number], nowMs = performance.now()): void {
     if (!Number.isFinite(factor) || factor <= 0) return;
-    if (this.focus) { this.focusOn(null); return; }
+    if (this.focus) return;
     // On the way back the pixels are not where the player's view has them.
     if (this.along < 1) atPx = undefined;
     const log = Math.log(factor);

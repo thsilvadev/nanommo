@@ -18,10 +18,11 @@
   <button *ngIf="newBelow() && !closed()" type="button" class="chat-new" (click)="toNewest()">{{locale.t('new messages ↓')}}</button>
   <form class="chat-compose" (submit)="$event.preventDefault(); send()">
     <div *ngIf="party.party()" class="chat-channel" role="group" [attr.aria-label]="locale.t('Send to')">
-      <button type="button" [attr.aria-pressed]="draft.channel()==='global'" (click)="draft.setChannel('global')">Global</button>
-      <button type="button" class="party-channel" [attr.aria-pressed]="draft.channel()==='party'" (click)="draft.setChannel('party')">{{locale.t('Group chat')}}</button>
+      <button type="button" [attr.aria-pressed]="!draft.to() && draft.channel()==='global'" (click)="draft.setChannel('global')">Global</button>
+      <button type="button" class="party-channel" [attr.aria-pressed]="!draft.to() && draft.channel()==='party'" (click)="draft.setChannel('party')">{{locale.t('Group chat')}}</button>
     </div>
-    <input #field type="text" maxlength="200" [class.to-one]="whisperTarget()" [class.to-party]="!whisperTarget() && draft.channel()==='party'" [value]="draft.text()" (input)="onDraftInput($event)" (keydown.enter)="$event.preventDefault(); send()" [placeholder]="placeholder()" [attr.aria-label]="placeholder()" autocomplete="off">
+    <button *ngIf="draft.to() && !typedTarget()" type="button" class="to-name" [title]="locale.t('Leave the private message')" (click)="leaveWhisper()">{{locale.t('To {name}:').replace('{name}', draft.to()!)}}</button>
+    <input #field type="text" maxlength="200" [class.to-one]="whisperTarget()" [class.to-party]="!whisperTarget() && draft.channel()==='party'" [value]="draft.text()" (input)="onDraftInput($event)" (keydown.backspace)="onBackspace($event)" (keydown.enter)="$event.preventDefault(); send()" [placeholder]="placeholder()" [attr.aria-label]="placeholder()" autocomplete="off">
     <button type="submit" [disabled]="sending() || !draft.text().trim()">{{sending()?'Sending…':'Send'}}</button>
   </form>
   <small class="chat-error" *ngIf="error()">{{error()}}</small>

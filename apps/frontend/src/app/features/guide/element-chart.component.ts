@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/c
 import { ELEMENTS, elementalMultiplier } from '@nanommo/shared';
 import { ELEMENT_NAMES } from '../../core/element-names';
 import { LocaleService } from '../../core/locale.service';
+import { GUIDE_CARD_STYLES } from './guide-card.styles';
 
 type Kind = 'strong' | 'even' | 'weak' | 'same';
 const KIND: Readonly<Record<string, Kind>> = { '1.5': 'strong', '1': 'even', '0.75': 'weak', '0.5': 'same' };
@@ -50,21 +51,14 @@ const CYCLE = ['fire', 'earth', 'wind', 'water', 'fire'] as const;
       <li><b aria-hidden="true">⚔️</b><span>{{ locale.t('Your attack takes the element of your weapon, and each skill has its own.') }}</span></li>
     </ul>
   `,
-  styles: [`
-    :host { display: block; margin-top: 1.6rem; padding: 1rem 1.2rem 1.1rem; border: 1px solid #766044; border-radius: .4rem; background: linear-gradient(180deg, #2a2018, #1b1510); }
-    h2 { margin: 0 0 .8rem; color: #f4d69b; font: 1.4rem Georgia, serif; }
+  styles: [GUIDE_CARD_STYLES, `
     img { display: inline-block; width: 1.8rem; height: 1.8rem; vertical-align: middle; }
     .who-beats { display: flex; flex-wrap: wrap; gap: .7rem 2.5rem; margin-bottom: 1rem; }
     .chain { display: flex; flex-wrap: wrap; align-items: center; gap: .3rem .6rem; margin: 0; }
     .chain i { color: #e6c084; font-style: normal; }
     .chain small { flex-basis: 100%; color: #bba98a; font-size: .85rem; }
     .element { display: inline-flex; align-items: center; gap: .35rem; }
-    .scroll { overflow-x: auto; }
-    table { width: 100%; table-layout: fixed; border-collapse: separate; border-spacing: 3px; text-align: center; font-variant-numeric: tabular-nums; }
-    caption { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-    th { padding: .35rem .3rem; font-weight: 400; color: #e7dbc4; }
     thead th span { display: block; font-size: .85rem; }
-    tbody th { text-align: left; white-space: nowrap; }
     tbody th span { margin-left: .4rem; }
     .corner { color: #bba98a; font-size: .8rem; text-align: left; }
     .corner span { display: block; }
@@ -74,9 +68,6 @@ const CYCLE = ['fire', 'earth', 'wind', 'water', 'fire'] as const;
     td.weak { background: #58401c; color: #ffdf9c; }
     td.same { background: #5c2620; color: #ffc6b8; }
     @media (max-width: 600px) { thead th span { display: none; } .corner { width: 5.2rem; } tbody th { font-size: .8rem; } tbody th img { width: 1.3rem; height: 1.3rem; } td { font-size: .85rem; } }
-    ul { display: grid; gap: .35rem; margin: .9rem 0 0; padding: 0; list-style: none; font-size: .95rem; }
-    li { display: flex; align-items: center; gap: .55rem; }
-    li img, li b { width: 1.5rem; text-align: center; flex: none; }
   `],
 })
 export class ElementChartComponent {

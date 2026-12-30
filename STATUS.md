@@ -1,3 +1,36 @@
+### Guia do jogo: tempo de conjuração, atributos e textos formatados — 2026-12-30
+
+Só frontend. Sem migration. **Sem push nem deploy.**
+
+- **Tempo de conjuração (novo):** cada 100 de CTR corta meio segundo. Tabela com três habilidades de exemplo, a faixa do próprio jogador marcada e quanto falta para a próxima.
+- **Atributos (novo):** para que serve cada um e o que 20 pontos dão.
+- As duas tabelas são calculadas pelas funções da batalha, como a de elementos.
+- **Textos:** respostas em passos, listas, tabelas e teclas em vez de um parágrafo só; seções em quadros e botões no topo que levam a cada parte. Notação em `guide-text.ts`.
+- **SPEC 5.2:** regeneração corrigida para `VIT / 20` e `INT / 20` (o código mudou em 09/12, `1e131309`) e crítico com o 1% de base.
+
+**Validação:** specs do Guia 5/5; compilação de produção sem erros; página vista em imagem, em português e inglês, larga e estreita, com um personagem de exemplo. **Falta:** ver no jogo.
+
+### Chat fica no PM e ajustes na conversa com o NPC — 2026-12-30
+
+Só frontend. Sem migration. **Sem push nem deploy.** Regras no SPEC, "NPC conversation box" e canais do chat.
+
+- **PM:** depois de enviar, o campo continua rosa e para a mesma pessoa, com "Para Fulano:" antes dele. Backspace com o campo vazio, um clique no nome ou num canal sai, de volta ao canal de antes.
+- **Câmera da conversa:** roda, pinça e arrastar não fazem nada até a caixa fechar. Um zoom ainda em movimento quando a conversa começava podia tirar a vista do lugar; corrigido.
+- **Fechar:** só pelo ×, Esc ou clique na cena fora da caixa. O NPC continua no painel. Clicar na caixa só completa a fala.
+- **Última fala:** quadradinho parado. A seta fica para quando houver uma fala seguinte; nenhum NPC tem hoje.
+
+**Validação:** chat, diálogo, mapa, câmera, cena e loja 171/171. Cena 3D da cidade 59/59 em WebGL por software. Compilação de produção sem erros. Caixa e campo do chat vistos em imagem, com o CSS real. **Falta:** ver no jogo.
+
+### Mapa-múndi: retratos desde o primeiro zoom e nitidez no Chrome — 2026-12-30
+
+Só frontend. Sem migration. **Sem push nem deploy.** Regra no SPEC, "Players on the world map".
+
+- **Retratos:** aparecem já no primeiro passo de aproximação; o mapa limpo fica só no zoom todo afastado. Abaixo de 0,7 são 2 rostos em vez de 3, para não cobrir o mapa vizinho; o "+N" conta todos.
+- **Posição:** logo abaixo do centro do quadrado, em todos os mapas, sem tapar o marcador do jogador.
+- **Borrão no Chrome:** `will-change: transform` em `.world` fazia o Chrome guardar o desenho do primeiro zoom e esticá-lo. O Firefox redesenha. A linha saiu.
+
+**Validação:** borrão reproduzido no Chromium 159 com e sem a linha, na arte real; sem ela fica nítido. Specs do mapa 67/73, com as 6 falhas antigas de `departureNeedsFood`; os testes novos falham sem as correções. Compilação de produção sem erros. Posição conferida em imagem, numa página de teste com rostos de exemplo. **Falta:** ver no jogo.
+
 ### Conversa de frente com o NPC, cartão do mapa e paradas na arena — 2026-12-30
 
 Só frontend. Sem migration. **Sem push nem deploy.** Regras no SPEC, "NPC conversation box" e "Other players in the arena".

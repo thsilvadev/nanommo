@@ -41,6 +41,8 @@ export function approachPoint(self: [number, number] | null, target: [number, nu
 /** A pointer that moved more than this between down and up is a drag, never a click. */
 export const TOWN_CLICK_TOLERANCE_PX = 5;
 
+const DOUBLE_CLICK_MS = 500;
+
 @Component({
   selector: 'app-town-scene',
   standalone: true,
@@ -58,6 +60,7 @@ export class TownSceneComponent implements OnInit, OnDestroy {
   readonly selection = input<TownPick | null>(null);
   /** NPC in conversation: the camera stands in front of them until it ends. */
   readonly talkingTo = input('');
+  private talkingSince = -Infinity;
   readonly npcMarks = input<NpcMarks>({});
   @Output() readonly npcSelected = new EventEmitter<string>();
   /** A click that sends the character walking. */
@@ -129,6 +132,7 @@ export class TownSceneComponent implements OnInit, OnDestroy {
     });
     effect(() => {
       const npcId = this.talkingTo();
+      this.talkingSince = performance.now();
       this.runtime()?.talkTo?.(npcId || null);
     });
     effect(() => {
@@ -254,7 +258,7 @@ export class TownSceneComponent implements OnInit, OnDestroy {
 
   private hover(point: { x: number; y: number }): void {
     const runtime = this.runtime();
-    const hit = runtime?.pick(point.x, point.y) ?? null;
+    const picked = runtime?.pick(point.x, point.y) ?? null, hit = picked?.kind !== 'npc' && runtime?.talking?.() ? null : picked;
     runtime?.setHoveredVase(hit?.kind === 'vase' ? hit.id : null);
     this.hovering.set(!!hit && (hit.kind !== 'character' || hit.id !== this.selfId()));
   }
@@ -262,9 +266,13 @@ export class TownSceneComponent implements OnInit, OnDestroy {
   private click(x: number, y: number): void {
     const runtime = this.runtime();
     const hit = runtime?.pick(x, y);
+    if (runtime?.talking?.()) {
+      // A double click on them is still one hello.
+      if (hit?.kind === 'npc' && hit.id === this.talkingTo() && performance.now() - this.talkingSince < DOUBLE_CLICK_MS) return;
+      // Beside the box only another NPC is somebody to go to: any other click just closes it.
+      if (hit?.kind !== 'npc' || hit.id === this.talkingTo()) { this.groundClicked.emit(); return; }
+    }
     if (!hit) {
-      // Up close the ground runs to the horizon: this click only ends the conversation.
-      if (runtime?.talking?.()) { this.groundClicked.emit(); return; }
       // Empty ground: walk there (the server snaps the point to somewhere reachable).
       // In Caelum a click on the wall top walks up there (`level`: the deck), through the stair.
       const point = runtime?.walkPoint(x, y);
@@ -291,8 +299,6 @@ export class TownSceneComponent implements OnInit, OnDestroy {
     }
     if (hit.kind === 'npc') {
       this.npcSelected.emit(hit.id);
-      // Still the same conversation, but the camera had been dragged away.
-      if (hit.id === this.talkingTo()) runtime!.talkTo?.(hit.id);
       this.walkToNpc(hit.id);
       return;
     }

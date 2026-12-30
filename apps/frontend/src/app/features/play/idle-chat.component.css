@@ -42,6 +42,6 @@
 :host(.arena-chat) .idle-chat:not(:hover):not(:focus-within) .chat-compose input::placeholder { color:#d8c9ae; }
 /* Text size, filters and Send wait for the pointer; touch screens have none, so there they stay. */
 @media (hover:hover) {
-  :host(.arena-chat) :is(.chat-controls, .chat-compose button) { transition:opacity .2s ease; }
-  :host(.arena-chat) .idle-chat:not(:hover):not(:focus-within) :is(.chat-controls, .chat-compose button) { opacity:0; }
+  :host(.arena-chat) :is(.chat-controls, .chat-compose button:not(.to-name)) { transition:opacity .2s ease; }
+  :host(.arena-chat) .idle-chat:not(:hover):not(:focus-within) :is(.chat-controls, .chat-compose button:not(.to-name)) { opacity:0; }
 }

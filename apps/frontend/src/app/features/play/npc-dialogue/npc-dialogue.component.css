@@ -11,7 +11,7 @@
   background: radial-gradient(ellipse at 20% 0, #35427ac4 0, #161d3dc2 60%, #0d1229c4);
   box-shadow: 0 0 0 3px #0d1229b0, 0 0 0 4px #5b6aa680, 0 0 37px #7f95e833, 0 14px 32px #0009;
 }
-.typing .box, .talk:not(:has(.answers)) .box { cursor: pointer; }
+.typing .box { cursor: pointer; }
 .box::before { content: ''; position: absolute; inset: 6px; border: 1px solid #7f8fca4d; border-radius: 3px; pointer-events: none; }
 h2 { position: absolute; left: 26px; top: -15px; max-width: calc(100% - 52px); margin: 0; padding: 4px 18px; border: 1px solid #a9b8e6; border-radius: 3px; background: linear-gradient(#36437c, #1c244c); color: #f0f3ff; font: 600 14.5px/1.25 Cinzel, Georgia, serif; letter-spacing: .06em; text-shadow: 0 1px 3px #000; }
 p { margin: 0; }
@@ -21,7 +21,12 @@ p { margin: 0; }
 .whole { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .error { margin-top: 6px; color: #ffb3ad; font: 13px/1.35 system-ui, sans-serif; }
 .more { position: absolute; right: 16px; bottom: 9px; color: #c5d1ff; font-size: 11px; animation: more 1s ease-in-out infinite; }
+.more.last { animation: none; }
 .typing .more { display: none; }
+.close { position: absolute; z-index: 1; right: 7px; top: 5px; width: 24px; height: 22px; padding: 0; border: 0; border-radius: 3px; background: none; color: #c5d1ff; font: 20px/20px system-ui, sans-serif; cursor: pointer; }
+.close::after { content: ''; position: absolute; inset: -8px; }
+.close:hover { background: #5b6aa666; color: #fff; }
+.close:focus-visible { outline: 2px solid #fff; }
 @keyframes more { 50% { transform: translateY(4px); } }
 .answers { display: grid; gap: 6px; pointer-events: auto; }
 .answers button { position: relative; box-sizing: border-box; min-height: 34px; padding: 6px 11px 6px 16px; border: 1px solid #5b6aa6; border-radius: 4px; background: linear-gradient(90deg, #202a55d9, #11173394); color: #d9e0fb; text-align: left; font: 14.5px/1.2 'IM Fell English', Georgia, serif; text-shadow: 0 1px 2px #000; cursor: pointer; transition: opacity 160ms; }

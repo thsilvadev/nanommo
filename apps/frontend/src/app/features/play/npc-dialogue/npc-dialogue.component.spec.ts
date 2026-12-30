@@ -96,23 +96,35 @@ describe('The conversation with an NPC', () => {
     expect(said()).toBe('Another long line.');
   });
 
-  it('without answers a click completes the line and the next one closes the box, not the shop; it opens again when asked', () => {
+  it('a click on the box completes the line and never closes it, with answers or without', () => {
     talk('loren'); letters(3); expect(speech.talkingTo()).toBe('loren');
-    $('.box')!.click(); fixture.detectChanges();
-    expect(said()).toBe('Good steel from Caete.');
-    $('.box')!.click(); letters(1);
-    expect([$('.talk'), speech.talkingTo(), vendor.selectedNpcId(), calls]).toEqual([null, '', 'loren', []]);
+    for (let i = 0; i < 3; i++) { $('.box')!.click(); letters(1); }
+    expect([said(), speech.talkingTo()]).toEqual(['Good steel from Caete.', 'loren']);
     expect(key(' ').defaultPrevented).withContext('nothing to complete').toBeFalse();
-    vendor.talks.set(1); letters(2);
-    expect([said(), speech.talkingTo()]).toEqual(['Go', 'loren']);
-    $('.box')!.click(); $('.box')!.click(); letters(1); expect($('.talk')).toBeNull();
-    talk('spitz'); letters(1); expect(said()).withContext('somebody else speaks').toBe('G');
-  });
-
-  it('with answers a click never closes the box', () => {
     talk('piata'); vendor.dialogue.set({ npcText: 'Yes?', choices: [{ id: 'a', text: 'a' }] }); letters(1);
     for (let i = 0; i < 3; i++) { $('.box')!.click(); fixture.detectChanges(); }
     expect([said(), speech.talkingTo(), calls]).toEqual(['Yes?', 'piata', []]);
+  });
+
+  it('the x closes the box and keeps the NPC, answers or not; only choosing somebody opens it again', () => {
+    talk('piata'); vendor.dialogue.set({ npcText: 'Yes?', choices: [{ id: 'a', text: 'a' }] }); letters(1);
+    $('.close')!.click(); letters(1);
+    expect([$('.talk'), speech.talkingTo(), vendor.selectedNpcId(), calls]).toEqual([null, '', 'piata', []]);
+    expect(vendor.talkOnScreen()).withContext('errors go to the panel').toBeFalse();
+    vendor.questInteraction.set({ kind: 'offer', npcText: 'Late news.', buttonText: 'Go on' }); letters(1);
+    expect($('.talk')).withContext('what arrives later').toBeNull();
+    vendor.questInteraction.set(null); vendor.dialogue.set({ npcText: 'Yes?', choices: [] }); vendor.talks.set(1); letters(2);
+    expect([said(), speech.talkingTo()]).toEqual(['Ye', 'piata']);
+    $('.close')!.click(); letters(1);
+    vendor.dialogue.set(null); talk('spitz'); letters(1); expect(said()).withContext('somebody else speaks').toBe('G');
+  });
+
+  it('a still square ends the last line; the arrow moves only when there is another', () => {
+    talk('loren'); letters(60);
+    const mark = () => [$('.more')!.textContent, getComputedStyle($('.more')!).animationName !== 'none'];
+    expect(mark()).toEqual(['■', false]);
+    speech.hasNext.set(true); fixture.detectChanges();
+    expect($('.more')!.textContent).toBe('▼'); expect($('.more')!.classList).not.toContain('last');
   });
 
   it('the mailbox does not speak', () => {
@@ -120,14 +132,14 @@ describe('The conversation with an NPC', () => {
     expect([$('.talk'), speech.talkingTo()]).toEqual([null, '']);
   });
 
-  it('arrows and Enter choose, Esc ends; Enter only completes a line still being said', () => {
+  it('arrows and Enter choose, Esc closes the box and keeps the NPC; Enter only completes a line still being said', () => {
     talk('piata'); vendor.dialogue.set({ npcText: 'Yes?', choices: ['a', 'b', 'c'].map((id) => ({ id, text: id })) });
     letters(1); key('Enter');
     expect([calls, said()]).toEqual([[], 'Yes?']);
     key('ArrowDown'); key('ArrowDown'); key('ArrowDown'); key('ArrowUp');
     expect(answers().map((b) => b.classList.contains('current'))).toEqual([false, false, true]);
     key('Enter'); expect(calls).toEqual([['dialogue', 'c']]);
-    key('Escape'); expect([calls.at(-1), $('.talk')]).toEqual([['npc', ''], null]);
+    key('Escape'); expect([calls.length, $('.talk'), vendor.selectedNpcId()]).toEqual([1, null, 'piata']);
     expect(key('Enter').defaultPrevented).withContext('nobody is talking: the key is the chat\'s').toBeFalse();
   });
 

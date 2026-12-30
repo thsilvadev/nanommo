@@ -287,6 +287,36 @@ describe('IdleChatComponent private messages, group and reading', () => {
     expect(sent.at(-1)).toEqual(['chat:send', { channel: 'whisper', message: 'já vou', target: 'Ana' }]);
   });
 
+  it('after a private message the next lines go to the same person, until Backspace on the empty field', async () => {
+    const backspace = (repeat = false) => { const event = new KeyboardEvent('keydown', { key: 'Backspace', repeat, cancelable: true }); field().dispatchEvent(event); fixture.detectChanges(); };
+    const tag = () => el.querySelector<HTMLElement>('.to-name');
+    await send('/pm Ana oi');
+    expect([field().value, tag()?.textContent, field().classList.contains('to-one')]).toEqual(['', 'To Ana:', true]);
+    await send('tudo bem?');
+    expect(sent.at(-1)).toEqual(['chat:send', { channel: 'whisper', message: 'tudo bem?', target: 'Ana' }]);
+    type('x'); backspace(); expect(tag()).withContext('it erases the letter first').toBeTruthy();
+    type(''); backspace(true); expect(tag()).withContext('still held from erasing').toBeTruthy();
+    type('/pm Bob '); expect(tag()).withContext('Bob is in the field').toBeNull();
+    await send('/pm Bob oi'); expect(tag()!.textContent).toBe('To Bob:');
+    reply = () => ({ success: false, error: 'TARGET_OFFLINE' }); await send('ainda aí?');
+    expect([field().value, tag()?.textContent]).withContext('refused: nothing is lost').toEqual(['ainda aí?', 'To Bob:']);
+    reply = (payload) => line(payload.channel, payload.message, me);
+    type(''); backspace(); expect([tag(), field().classList.contains('to-one')]).toEqual([null, false]);
+    await send('oi gente'); expect(sent.at(-1)).toEqual(['chat:send', { channel: 'global', message: 'oi gente' }]);
+  });
+
+  it('leaves the private talk by the name or by a channel, back to the group; another character does not find it', async () => {
+    const draft = TestBed.inject(ChatDraftStore), pressed = () => Array.from(el.querySelectorAll('.chat-channel button')).map((b) => b.getAttribute('aria-pressed'));
+    party.set({ id: 'p' }); await settle(); el.querySelector<HTMLButtonElement>('.party-channel')!.click();
+    await send('/pm Ana oi'); expect(pressed()).toEqual(['false', 'false']);
+    el.querySelector<HTMLButtonElement>('.to-name')!.click(); await settle();
+    expect([draft.to(), pressed()]).toEqual([null, ['false', 'true']]);
+    await send('/pm Ana oi'); el.querySelector<HTMLButtonElement>('.chat-channel button')!.click(); await settle();
+    expect([draft.to(), pressed()]).toEqual([null, ['true', 'false']]);
+    await send('/pm Ana oi'); character.set({ id: 'someone-else' }); await settle();
+    expect(draft.to()).toBeNull();
+  });
+
   it('/r answers whoever wrote before it was typed, not whoever writes meanwhile', async () => {
     await receive(line('whisper', 'oi', { ...ana, targetName: 'Hero' }));
     type('/r segredo');

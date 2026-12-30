@@ -41,7 +41,8 @@ export class NpcDialogueComponent {
     const injector = inject(Injector);
     // Once the letters are on the page.
     effect(() => { this.speech.text(); this.speech.shown(); afterNextRender(() => this.follow(), { injector }); });
-    this.vendor.talkOnScreen.set(true);
+    // With the box closed the panel says what went wrong.
+    effect(() => { const open = !this.speech.closed(); untracked(() => this.vendor.talkOnScreen.set(open)); }, { allowSignalWrites: true });
     // Before the chat, which takes Enter for its own field.
     const key = (event: KeyboardEvent) => this.onKey(event), pointer = () => { this.focusByPointer = true; };
     document.addEventListener('keydown', key, true); document.addEventListener('pointerdown', pointer, true);
@@ -72,7 +73,7 @@ export class NpcDialogueComponent {
   private handles(event: KeyboardEvent): boolean {
     if (!this.npc() || (event.target instanceof Element && event.target.closest('input, summary, .game-window, [popover]'))) return false;
     // Not taken from the menus that also close with it; an open list or menu closes first, alone.
-    if (event.key === 'Escape') { if (!document.querySelector(':popover-open, .settings-menu, .item-action-menu')) this.speech.end(); return false; }
+    if (event.key === 'Escape') { if (!document.querySelector(':popover-open, .settings-menu, .item-action-menu')) this.speech.close(); return false; }
     if (this.speech.closed()) return false;
     const answers = this.speech.answers(), step = event.key === 'ArrowDown' ? 1 : event.key === 'ArrowUp' ? -1 : 0;
     if (step) {

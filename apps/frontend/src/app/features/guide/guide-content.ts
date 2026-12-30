@@ -1,51 +1,124 @@
 type Copy = readonly [en: string, pt: string];
 type Topic = readonly [title: Copy, answer: Copy];
+export type GuideChart = 'attributes' | 'cast' | 'elements';
 
-export const GUIDE: readonly { title: Copy; topics: readonly Topic[] }[] = [
+/** Answers use the small notation of `guide-text.ts`. `charts` come right after the section. */
+export const GUIDE: readonly { id: string; title: Copy; topics: readonly Topic[]; charts?: readonly GuideChart[] }[] = [
   {
+    id: 'first-steps',
     title: ['First steps', 'Primeiros passos'],
     topics: [
-      [['How do I move?', 'Como eu ando?'], ['Click the ground to walk around town. To leave town, open Map in the lower right and select a revealed destination. Green Grounds 0 is a good first hunt.', 'Clique no chão para andar dentro da cidade. Para sair, abra Mapa no canto inferior direito e escolha um destino revelado. Green Grounds 0 é uma boa primeira caçada.']],
-      [['Shortcuts', 'Atalhos'], [
-        'Windows: {windows}.\nEnter: write in the chat. Esc: leave the chat.\nCtrl+click an item: show it in the chat. It also works on what you are wearing.\nShift+click a stack: split it.\n/pm Name message: a private message.\n/r message: answer the last private message.\n/block Name: stop reading that player and refuse their messages and invites.',
-        'Janelas: {windows}.\nEnter: escrever no chat. Esc: sair do chat.\nCtrl+clique em um item: mostrar no chat. Funciona também com o que você está vestindo.\nShift+clique em uma pilha: dividir.\n/pm Nome mensagem: mandar uma mensagem privada.\n/r mensagem: responder à última mensagem privada.\n/block Nome: deixar de ler esse jogador e recusar as mensagens e os convites dele.',
+      [['How do I move?', 'Como eu ando?'], [
+        '**In town:** click the ground.\n**To leave town:**\n1. Open **Map** in the lower right.\n2. Choose a destination that is already revealed.\nGreen Grounds 0 is a good first hunt.',
+        '**Na cidade:** clique no chão.\n**Para sair da cidade:**\n1. Abra o **Mapa** no canto inferior direito.\n2. Escolha um destino já revelado.\nGreen Grounds 0 é uma boa primeira caçada.',
       ]],
-      [['Fog and recommended level', 'Névoa e nível recomendado'], ['Visiting a location reveals its neighbors. Check a revealed destination for its recommended level and gathering materials.', 'Visitar um local revela os arredores. Consulte o nível recomendado e os materiais de coleta nos destinos revelados.']],
-      [['Automatic hunting', 'Caça automática'], ['Your character fights automatically in the Hunting stance. Hunting can continue with the browser closed while your character is outside town and has food.', 'Seu personagem luta sozinho na postura Caça. A caça pode continuar com o navegador fechado enquanto você estiver fora da cidade e tiver comida.']],
-      [['Why am I hungry?', 'Por que estou com fome?'], ['Eat before leaving town. If food runs out during a hunt and Auto Feed cannot replenish it, you return to town. Use food from your inventory outside combat. Cooking your first food unlocks Auto Feed.', 'Coma antes de sair da cidade. Se a comida acabar durante a caça e a Alimentação automática (Auto Feed) não conseguir repor, você volta à cidade. Use comida do inventário fora de combate. A primeira comida que você cozinhar destrava a Alimentação automática.']],
-      [['Hunting and Gathering', 'Caça e Coleta'], ['Hunting seeks fights. Gathering avoids them when possible, but aggressive monsters may still catch you. Both stances can gather while stationary between battles.', 'Caça procura combates. Coleta os evita quando possível, mas monstros agressivos ainda podem alcançar você. As duas posturas podem coletar quando você está parado entre uma luta e outra.']],
-      [['Travel and escape', 'Viagem e fuga'], ['You can request a destination during combat. Travel may wait for the current fight to resolve or for a successful escape. The map shows where you are headed.', 'Você pode escolher um destino durante o combate. A viagem pode aguardar o fim da luta ou uma fuga bem-sucedida. O mapa mostra para onde você vai.']],
-      [['Saved town', 'Cidade salva'], ['Save a town from its town panel. Its map marker lets you teleport back, and it becomes your respawn point.', 'Salve uma cidade pelo painel dela. O marcador no mapa permite teleportar de volta, e essa cidade vira seu ponto de retorno após a derrota.']],
-      [['Defeat', 'Derrota'], ['Defeat sends you to your saved town and costs up to 2% of the XP needed for your next level. You keep your current level.', 'Uma derrota manda você à cidade salva e custa até 2% do XP exigido para o próximo nível. Você mantém o seu nível atual.']],
+      [['Shortcuts', 'Atalhos'], [
+        '**Windows**\n{windows}\n**Chat**\n`Enter` | Write in the chat\n`Esc` | Leave the chat\n`/pm Name message` | Send a private message\n`/r message` | Answer the last private message\n`/block Name` | Stop reading that player and refuse their messages and invites\n**Items**\n`Ctrl+click` | Show the item in the chat. It also works on what you are wearing\n`Shift+click` | Split a stack',
+        '**Janelas**\n{windows}\n**Chat**\n`Enter` | Escrever no chat\n`Esc` | Sair do chat\n`/pm Nome mensagem` | Mandar uma mensagem privada\n`/r mensagem` | Responder à última mensagem privada\n`/block Nome` | Deixar de ler esse jogador e recusar as mensagens e os convites dele\n**Itens**\n`Ctrl+clique` | Mostrar o item no chat. Funciona também com o que você está vestindo\n`Shift+clique` | Dividir uma pilha',
+      ]],
+      [['Fog and recommended level', 'Névoa e nível recomendado'], [
+        'Visiting a place reveals the ones around it. Click a revealed destination to see:\n- its recommended level\n- the materials you can gather there',
+        'Visitar um lugar revela os que ficam em volta. Clique em um destino revelado para ver:\n- o nível recomendado\n- os materiais que dá para coletar ali',
+      ]],
+      [['Automatic hunting', 'Caça automática'], [
+        'In the **Hunting** stance your character fights alone. It can go on with the browser closed, as long as you:\n- are outside town\n- have food',
+        'Na postura **Caça**, seu personagem luta sozinho. A caça pode continuar com o navegador fechado, desde que você:\n- esteja fora da cidade\n- tenha comida',
+      ]],
+      [['Why am I hungry?', 'Por que estou com fome?'], [
+        '**Eat before leaving town.** If the food runs out during a hunt and Auto Feed has nothing to replace it with, you go back to town.\n- Outside combat, eat from your inventory.\n- The first food you cook unlocks **Auto Feed**.',
+        '**Coma antes de sair da cidade.** Se a comida acabar durante a caça e a Alimentação automática não tiver como repor, você volta para a cidade.\n- Fora de combate, coma pelo inventário.\n- A primeira comida que você cozinhar destrava a **Alimentação automática (Auto Feed)**.',
+      ]],
+      [['Hunting and Gathering', 'Caça e Coleta'], [
+        '**Hunting** | Looks for fights\n**Gathering** | Avoids fights when it can, but aggressive monsters may still catch you\nBoth can gather while you stand still between one fight and the next.',
+        '**Caça** | Procura combates\n**Coleta** | Evita combates quando dá, mas monstros agressivos ainda podem alcançar você\nAs duas podem coletar enquanto você está parado entre uma luta e outra.',
+      ]],
+      [['Travel and escape', 'Viagem e fuga'], [
+        'You can choose a destination in the middle of a fight. You leave when the fight ends or when you manage to escape. The map shows where you are headed.',
+        'Você pode escolher um destino no meio da luta. A viagem começa quando a luta acabar ou quando você conseguir fugir. O mapa mostra para onde você vai.',
+      ]],
+      [['Saved town', 'Cidade salva'], [
+        'Save a town from its own panel. From then on:\n- its marker on the map teleports you back\n- it is where you return after a defeat',
+        'Salve uma cidade pelo painel dela. A partir daí:\n- o marcador dela no mapa teleporta você de volta\n- é para lá que você vai depois de uma derrota',
+      ]],
+      [['Defeat', 'Derrota'], [
+        '- You go back to your saved town.\n- You lose up to **2%** of the XP needed for the next level.\n- You never lose a level.',
+        '- Você volta para a cidade salva.\n- Você perde até **2%** do XP exigido para o próximo nível.\n- Você nunca perde nível.',
+      ]],
     ],
   },
   {
+    id: 'combat',
     title: ['Character and combat', 'Personagem e combate'],
+    charts: ['attributes', 'cast', 'elements'],
     topics: [
-      [['Gambit priority', 'Prioridade dos Gambits'], ['The active page checks enabled rules from top to bottom and takes the first available action. Put emergency actions before a basic attack.', 'A página ativa avalia as regras ligadas de cima para baixo e executa a primeira ação disponível. Coloque ações de emergência antes do ataque básico.']],
-      [['Which ally does the action go to?', 'Qual aliado recebe a ação?'], ['Only allies who meet the conditions of the line count. If there is more than one, it goes to the one with the most max HP, usually the tank. On a tie, to the one with the lowest HP percentage, and then to the furthest. To choose another way, use a condition that already picks someone, such as Ally: lowest HP. With Ally: Status NOT Magic Barrier, each ally gets their own, one after the other. Among foes, the action goes to the nearest.', 'Só contam os aliados que cumprem as condições da linha. Se sobrar mais de um, recebe quem tem o maior HP máximo, que costuma ser o tank. No empate, quem está com a menor porcentagem de HP e, depois, o mais distante. Para escolher de outro jeito, use uma condição que já aponta alguém, como Aliado: menor HP. Com Aliado: sem o status Magic Barrier, cada aliado ganha a sua, um depois do outro. Entre inimigos, a ação vai no mais perto.']],
-      [['Using potions', 'Como usar poções'], ['Choose an item action in Gambit to use a potion during a fight. Outside battle, use it from your inventory. Stock and cooldowns apply in both cases.', 'Escolha uma ação de item no Gambit para usar uma poção durante a luta. Fora dela, use pelo inventário. Estoque e recarga valem nos dois casos.']],
-      [['When changes take effect', 'Quando as mudanças valem'], ['The current battle uses the setup it started with. Equipment, attribute and Gambit changes can take effect from the next fight.', 'A batalha em andamento usa a configuração com que começou. Mudanças de equipamento, atributos e Gambit podem valer a partir da próxima luta.']],
-      [['Diet and Auto Feed', 'Dieta e Alimentação automática (Auto Feed)'], ['The Diet keeps up to three foods. Each digests separately. Auto Feed uses eligible foods from your inventory as digestion ends. Repeating a retained food can raise its stars. Cooking your first food unlocks Auto Feed.', 'A Dieta guarda até três comidas. Cada uma tem sua própria digestão. A Alimentação automática usa comidas disponíveis na bolsa quando ficam elegíveis. Repetir uma comida que segue na Dieta pode aumentar suas estrelas. A primeira comida que você cozinhar destrava a Alimentação automática.']],
-      [['Allocating attributes', 'Distribuir atributos'], ['Use the plus and minus controls to try an allocation. Stats previews the changed values at your current equipment. Apply when you are ready.', 'Use mais e menos para experimentar uma distribuição. Stats mostra o que muda com o equipamento atual. Aplique quando estiver pronto.']],
-      [['Mastery and equipment', 'Maestria e equipamento'], ['Earn Mastery through eligible actions with the corresponding equipment and spend points to learn skills. The required equipment must be present for those skills to work. Mastery goes up to 20 and a whole tree costs 30 points, so choose the branch you like best.', 'Ganhe Maestria por ações elegíveis com o equipamento correspondente e gaste pontos para aprender habilidades. Equipe o item exigido para usar a habilidade. A Maestria vai até 20 e a árvore inteira custa 30 pontos, então escolha o ramo que combina mais com você.']],
-      [['SP potions are not only for mages', 'Poção de SP não é só para magos'], ['Sword, Greatsword, Dagger and Bow skills spend SP too, and a character with little INT runs out quickly. Add a Gambit line that drinks an SP potion when Self: SP falls below 30%, and keep a basic attack as the last line for when there is no SP left.', 'As skills de Sword, Greatsword, Dagger e Bow também gastam SP, e quem tem pouca INT fica sem ele bem rápido. Crie uma linha no Gambit que toma uma poção de SP quando o seu SP ficar abaixo de 30%, e deixe o ataque básico na última linha, para quando o SP acabar.']],
+      [['Gambit priority', 'Prioridade dos Gambits'], [
+        'The active page reads the enabled lines **from top to bottom** and takes the first action it can. A good order:\n1. Emergencies, such as healing\n2. Your skills\n3. The basic attack, always last',
+        'A página ativa lê as linhas ligadas **de cima para baixo** e faz a primeira ação que der. Uma boa ordem:\n1. Emergências, como cura\n2. Suas habilidades\n3. O ataque básico, sempre por último',
+      ]],
+      [['Which ally does the action go to?', 'Qual aliado recebe a ação?'], [
+        'Only allies who meet the conditions of the line count. If there is more than one, it goes to:\n1. the one with the most max HP, usually the tank\n2. on a tie, the one with the lowest HP percentage\n3. on another tie, the furthest\n**To choose another way**, use a condition that already picks someone, such as Ally: lowest HP.\n**To cover everyone**, use Ally: Status NOT Magic Barrier, for example: each ally gets their own, one after the other.\n**Among foes**, the action goes to the nearest.',
+        'Só contam os aliados que cumprem as condições da linha. Se sobrar mais de um, recebe:\n1. quem tem o maior HP máximo, que costuma ser o tank\n2. no empate, quem está com a menor porcentagem de HP\n3. em outro empate, o mais distante\n**Para escolher de outro jeito**, use uma condição que já aponta alguém, como Aliado: menor HP.\n**Para atender todo mundo**, use Aliado: sem o status Magic Barrier, por exemplo: cada aliado ganha a sua, um depois do outro.\n**Entre inimigos**, a ação vai no mais perto.',
+      ]],
+      [['Using potions', 'Como usar poções'], [
+        '**During a fight** | Choose an item action in your Gambit\n**Outside a fight** | Use it from your inventory\nStock and cooldown apply in both cases.',
+        '**Durante a luta** | Escolha uma ação de item no Gambit\n**Fora da luta** | Use pelo inventário\nEstoque e recarga valem nos dois casos.',
+      ]],
+      [['When changes take effect', 'Quando as mudanças valem'], [
+        'A fight ends with the setup it started with. Changes to equipment, attributes and Gambits can take effect **from the next fight**.',
+        'A luta termina com a configuração com que começou. Mudanças de equipamento, atributos e Gambit podem valer **a partir da próxima luta**.',
+      ]],
+      [['Diet and Auto Feed', 'Dieta e Alimentação automática (Auto Feed)'], [
+        '- The Diet holds up to **three foods**, and each digests on its own.\n- Repeating a food that is still in the Diet can raise its stars.\n- **Auto Feed** eats from your inventory as digestion ends. The first food you cook unlocks it.',
+        '- A Dieta guarda até **três comidas**, e cada uma tem a própria digestão.\n- Repetir uma comida que ainda está na Dieta pode aumentar as estrelas dela.\n- A **Alimentação automática** come do seu inventário quando a digestão termina. A primeira comida que você cozinhar destrava ela.',
+      ]],
+      [['Allocating attributes', 'Distribuir atributos'], [
+        '1. Use + and − to try things out.\n2. See in Stats what changes with the equipment you are wearing.\n3. Apply when you like the result.\nThe **Attributes** table below shows what each one is good for.',
+        '1. Use + e − para experimentar.\n2. Veja em Stats o que muda com o equipamento que você está usando.\n3. Aplique quando gostar do resultado.\nA tabela **Atributos**, logo abaixo, mostra para que serve cada um.',
+      ]],
+      [['Mastery and equipment', 'Maestria e equipamento'], [
+        '- Fight with a type of equipment to earn its Mastery, and spend the points on skills.\n- A skill only works with the equipment it asks for.\n- Mastery goes up to **20** and a whole tree costs **30 points**, so choose the branch you like best.',
+        '- Lute com um tipo de equipamento para ganhar Maestria nele, e gaste os pontos em habilidades.\n- A habilidade só funciona com o equipamento que ela pede.\n- A Maestria vai até **20** e a árvore inteira custa **30 pontos**, então escolha o ramo que combina mais com você.',
+      ]],
+      [['SP potions are not only for mages', 'Poção de SP não é só para magos'], [
+        'Sword, Greatsword, Dagger and Bow skills spend SP too, and a character with little INT runs out quickly. In your Gambit:\n- add a line that drinks an SP potion when **Self: SP** falls below 30%\n- keep the basic attack as the last line, for when there is no SP left',
+        'As habilidades de Sword, Greatsword, Dagger e Bow também gastam SP, e quem tem pouca INT fica sem ele bem rápido. No seu Gambit:\n- crie uma linha que toma uma poção de SP quando o **seu SP** ficar abaixo de 30%\n- deixe o ataque básico na última linha, para quando o SP acabar',
+      ]],
     ],
   },
   {
+    id: 'towns',
     title: ['Towns and other players', 'Cidades e outros jogadores'],
     topics: [
-      [['Party travel and stance', 'Viagem e postura em grupo'], ['The leader of a regular party chooses travel and stance for the group. Check the party panel to see who is leading.', 'Em um grupo normal, o líder escolhe a viagem e a postura do grupo. Veja no painel quem está na liderança.']],
-      [['NPCs, quests and professions', 'NPCs, missões e profissões'], ['An exclamation mark over an NPC points to a new option. Talk to town specialists for services such as Cooking, Alchemy and Blacksmithing.', 'Uma exclamação sobre um NPC indica uma opção nova. Converse com especialistas para encontrar serviços como Culinária, Alquimia e Forja.']],
-      [['Market and Mailbox', 'Mercado e Correio'], ['Collect Market purchases and sale proceeds from the Mailbox. Its indicator also draws attention to unclaimed attachments.', 'Retire compras e ganhos de vendas do Mercado no Correio. O indicador também sinaliza anexos ainda não coletados.']],
+      [['Party travel and stance', 'Viagem e postura em grupo'], [
+        'In a regular party, the **leader** chooses the travel and the stance for everyone. The party panel shows who is leading.',
+        'Em um grupo normal, o **líder** escolhe a viagem e a postura de todos. O painel do grupo mostra quem está na liderança.',
+      ]],
+      [['NPCs, quests and professions', 'NPCs, missões e profissões'], [
+        'An exclamation mark over an NPC means there is something new there. Look for the town specialists for services such as:\n- Cooking\n- Alchemy\n- Blacksmithing',
+        'Uma exclamação sobre um NPC indica que há algo novo ali. Procure os especialistas da cidade para serviços como:\n- Culinária\n- Alquimia\n- Forja',
+      ]],
+      [['Market and Mailbox', 'Mercado e Correio'], [
+        'What you buy and what you earn from sales in the Market arrive in the **Mailbox**. Its indicator lights up while there is something to collect.',
+        'O que você compra e o que ganha com vendas no Mercado chegam no **Correio**. O indicador dele acende enquanto houver algo para retirar.',
+      ]],
     ],
   },
   {
+    id: 'idle-lords',
     title: ['Idle Lords', 'Idle Lords'],
     topics: [
-      [['What gear contributes', 'O que o equipamento concede'], ['Rolled equipment attributes reserve points from the tournament draw. The remaining points are distributed at random. Direct equipment stats, such as ATK and DEF, are ignored.', 'Atributos rolados dos equipamentos reservam pontos do sorteio. Os pontos que sobram são distribuídos aleatoriamente. Bônus diretos de equipamento, como ATK e DEF, ficam fora do cálculo.']],
-      [['Battle Setup and locking', 'Preparo de batalha e cadeado'], ['Idle Lords has its own Gear and Gambit, along with courtesy consumables and Diet. Changes save automatically. When selected, edits also affect the current tournament until your setup locks.', 'Idle Lords tem Equipamento e Gambit próprios, além de consumíveis e Dieta de cortesia. Mudanças salvam automaticamente. Se você foi sorteado, elas valem para o torneio atual até travar a configuração.']],
-      [['Wagers', 'Apostas'], ['Bets use Soul Tokens and close before the fight. Winning payouts depend on wagers on both teams. Check the result for your payout.', 'Apostas usam Soul Tokens e fecham antes da luta. O pagamento aos vencedores depende das apostas nos dois times. Consulte o resultado para ver o pagamento.']],
+      [['What gear contributes', 'O que o equipamento concede'], [
+        '**Rolled attributes** | Reserve points from the tournament draw. The remaining points are distributed at random\n**Direct stats, such as ATK and DEF** | Do not count',
+        '**Atributos rolados** | Reservam pontos do sorteio. Os pontos que sobram são distribuídos aleatoriamente\n**Bônus diretos, como ATK e DEF** | Não contam',
+      ]],
+      [['Battle Setup and locking', 'Preparo de batalha e cadeado'], [
+        '- Idle Lords has its own Gear and Gambit, with courtesy consumables and Diet.\n- Changes save by themselves.\n- If you were drawn, they also count for the current tournament, until your setup locks.',
+        '- Idle Lords tem Equipamento e Gambit próprios, com consumíveis e Dieta de cortesia.\n- As mudanças salvam sozinhas.\n- Se você foi sorteado, elas também valem para o torneio atual, até a configuração travar.',
+      ]],
+      [['Wagers', 'Apostas'], [
+        '- Bets use **Soul Tokens** and close before the fight.\n- The payout depends on what was wagered on both teams.\n- See how much you won in the result.',
+        '- As apostas usam **Soul Tokens** e fecham antes da luta.\n- O pagamento depende do que foi apostado nos dois times.\n- Veja no resultado quanto você ganhou.',
+      ]],
     ],
   },
 ];

@@ -390,18 +390,18 @@ attackSpeed = 100 + floor(AGI * 2)
 castTimeReduction = floor(DEX * 2)
 evasion = 99 + floor(AGI / 3)
 accuracy = 79 + floor(DEX / 3) + equipmentAccuracyModifier + passiveAccuracyModifier
-hpRegenPerTenTicks = 1 + floor(VIT / 2)
-spRegenPerTenTicks = 1 + floor(INT / 2)
-critChance% = floor(LUK * 0.3 * 10) / 10
+hpRegenPerTenTicks = 1 + floor(VIT / 20)
+spRegenPerTenTicks = 1 + floor(INT / 20)
+critChance% = 1 + floor(LUK * 0.3 * 10) / 10
 
-Attack Speed is displayed as a rating where higher is faster. Attack Speed affects only the character's basic Attack gauge: active status penalties are subtracted from the rating, then the effective value is clamped to 0–800 and converted to the preparation curve in §7.2 (16 ticks at AS 0 down to zero at AS 800, plus a fixed two-tick lock). Cast Time Reduction is derived as floor(DEX × 2), with no +100 baseline; 100 CTR removes one tick from a character skill's base cast duration. Battle regeneration is recovered every 20 ticks (10 seconds); off-battle regeneration remains on globally aligned 10-second wall-clock boundaries.
+Attack Speed is displayed as a rating where higher is faster. Attack Speed affects only the character's basic Attack gauge: active status penalties are subtracted from the rating, then the effective value is clamped to 0–800 and converted to the preparation curve in §7.2 (16 ticks at AS 0 down to zero at AS 800, plus a fixed two-tick lock). Cast Time Reduction is derived as floor(DEX × 2), with no +100 baseline; 100 CTR removes one tick from a character skill's base cast duration. Players read this in the Game guide (tables of attributes, cast time and elements, each computed by the battle's own functions). Battle regeneration is recovered every 20 ticks (10 seconds); off-battle regeneration remains on globally aligned 10-second wall-clock boundaries.
 
 At level 1 with all six attributes at 5 and the starter Knife's +11 ATK:
 
 ATK 21 | MATK 10 | DEF 0 | Max HP 140 | Max SP 60
 Attack Speed 110 | Cast Time Reduction 10
 Evasion 100 | Precision 80
-HP Regen 3 / 10 seconds | SP Regen 3 / 10 seconds
+HP Regen 1 / 10 seconds | SP Regen 1 / 10 seconds
 Critical 2.5%
 
 Equipment stat bonuses are added to the corresponding attributes before these formulas. Flat equipment Max HP/Max SP and weapon ATK are added directly. Character base Move Speed is 50 + level, so each character level already contributes exactly +1 Move Speed (level 1 starts at 51).
@@ -1171,7 +1171,7 @@ Not-hungry branch: "I'm fine, prayer. Came to get blessed for battle." → "The 
 
 ### 12.3 Chat, friends and blocked players
 
-- Players write in three channels: **Global**, **private** (`/pm Name message`, `/r message` to answer the last one: it turns into `/pm Name` while typing, so whoever writes meanwhile does not take the answer) and **group** (Global | Group beside the field, only while in a party, AutoParty included). Leaving the party goes back to Global, and a line already written for the group waits for a second Enter. Town and guild channels do not exist.
+- Players write in three channels: **Global**, **private** (`/pm Name message`, `/r message` to answer the last one: it turns into `/pm Name` while typing, so whoever writes meanwhile does not take the answer) and **group** (Global | Group beside the field, only while in a party, AutoParty included). After a private message the next lines go to the same person: the field stays pink with "To Name:" before it. Backspace on the empty field, a click on that name or on a channel leaves, back to the channel in use before. Leaving the party goes back to Global, and a line already written for the group waits for a second Enter. Town and guild channels do not exist.
 - Private messages reach the two players and need the other one online: nothing is kept for later delivery. Private and group lines live only in Redis (40 lines, 7 days, `chat:whisper:<characterId>` and `chat:party:<partyId>`); a member reads the group's lines sent since they joined. One line a second in each, by account; Global keeps its own limit.
 - **An item in a line:** Ctrl+click (bag or worn) or "Show in chat" puts `[Name]` in the text, up to 3. The client sends marks (`[[0]]`) and row ids; the server checks that the rows belong to the writer and stores a copy (`itemId`, `instanceData`) with the line, which later sales or refining do not change. Shift+click splits a stack.
 - **Reading:** scrolled up, nothing moves the list, System errors included; "new messages ↓" shows instead, and up to 200 lines per channel stay while reading (40 otherwise).
@@ -1906,8 +1906,8 @@ Successful battle resolution updates configured kill objectives and makes an ind
 
 | Zoom | What shows | Click |
 |---|---|---|
-| Up to 0.8 | the map | travels |
-| Up to 2 | on each map with people, a pin with up to 3 online faces and "+N" for everybody else; only offline people: small dots and the number | a pin comes closer; the ground travels |
+| All the way out (0.5) | the clean map | travels |
+| From the first step in, up to 2 | on each map with people, just under its middle so that my marker stays in sight, a pin with up to 3 online faces (2 below 0.7, where a map is narrower) and "+N" for everybody else; only offline people: small dots and the number | a pin comes closer; the ground travels |
 | Above 2 (a small canvas, which zooms less: from 85% of its limit) | a white dot per character, strolling, groups together; online ones with their face | a face opens the card (private message, friend, block); the ground travels |
 
 - The map opens at zoom 1 and goes from 0.5 until one map almost fills the canvas (wheel, or two fingers).
@@ -1921,10 +1921,10 @@ Successful battle resolution updates configured kill objectives and makes an ind
 - **Where:** over the town, centred at the bottom, above the chat (open or closed). Choosing an NPC in the side panel opens the town view from any page. The answers are a column to its right, or below it when the canvas is narrow. A long line scrolls inside the box.
 - **Line:** the quest's, else the dialogue's, else the greeting. One letter every 24 ms, starting over for each NPC chosen. Item and place names are highlighted.
 - **Answers:** quest actions first, then the dialogue's choices. They show dimmed while the NPC speaks and work once the line ends. Brewing, crafting, cooking and the shop stay in the side panel.
-- **Keys:** a click or Space completes the line; arrows and Enter choose; Esc ends. No key acts while the player is writing. With nothing to answer, Enter goes to the chat.
-- **Click on the box:** first the whole line; with nothing to answer, the next one closes the box, and the shop or service in the side panel stays. With answers a click never closes it. Choosing the NPC again opens it again.
-- **Ending:** clicking the ground ends it and returns the selector to "Choose NPC to interact"; up close that click sends nobody walking.
-- **Camera:** choosing an NPC, by a click or in the panel, glides the camera to the front of them, near the ground; it follows one who walks. Whoever stands between, your own character included, and any obstacle over their face are not drawn meanwhile. When the box closes, or the conversation ends, it glides back to exactly where it was. Dragging or the wheel gives the camera back at once, and the conversation goes on.
+- **Keys:** a click or Space completes the line; arrows and Enter choose; Esc closes the box. No key acts while the player is writing. With nothing to answer, Enter goes to the chat.
+- **Click on the box:** completes the line; it never closes it. The last line ends in a still square; the moving arrow is only for a line with another after it (no NPC has one yet).
+- **Closing:** the × at the top right, Esc or a click on the scene outside the box, answers or not. The NPC and their shop stay in the side panel. That click does nothing else, on a player, a shop sign or an animal too, except on another NPC, who is chosen. The panel, the chat and the buttons close nothing. What arrives later does not open it again: clicking the NPC does. With the box closed, a click on the ground walks and returns the selector to "Choose NPC to interact".
+- **Camera:** choosing an NPC, by a click or in the panel, glides the camera to the front of them, near the ground; it follows one who walks. Whoever stands between, your own character included, and any obstacle over their face are not drawn meanwhile. When the box closes, or the conversation ends, it glides back to exactly where it was. The wheel, pinching and dragging do nothing meanwhile.
 - **Look:** night blue and silver, see-through, away from the brown and gold of the players' sale signs.
 - **Mailbox:** it does not speak and the camera stays; only its panel opens.
 - **Turning in:** only by talking to the NPC. The Quests window says "Take the items to {name}." or "Go talk to {name}.". With no room in the bag the reason shows in the box and the quest stays active.
