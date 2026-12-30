@@ -63,15 +63,18 @@ export class SocialService {
         if (count >= MAX_BLOCKS) throw socialError('BLOCK_LIST_FULL');
         await manager.query('INSERT INTO character_blocks ("blockerId", "blockedId") VALUES ($1, $2)', pair);
       }
-      const requests = await manager.query(`WITH gone AS (DELETE FROM friendships WHERE ${PAIR} RETURNING id) SELECT id FROM gone`, pair);
+      const requests = await manager.query(`WITH gone AS (DELETE FROM friendships WHERE ${PAIR} RETURNING id, status, "addresseeId") SELECT * FROM gone`, pair);
       const invites = await manager.query(`WITH gone AS (UPDATE party_invites SET status = 'cancelled', revision = revision + 1
-        WHERE status = 'offered' AND (("inviterId" = $1 AND "candidateId" = $2) OR ("inviterId" = $2 AND "candidateId" = $1)) RETURNING id) SELECT id FROM gone`, pair);
+        WHERE status IN ('offered', 'accepted') AND (("inviterId" = $1 AND "candidateId" = $2) OR ("inviterId" = $2 AND "candidateId" = $1)) RETURNING id) SELECT id FROM gone`, pair);
       return { requests, invites };
     });
     // An invitation of theirs on the screen goes away with them.
     for (const { id: ref } of [...requests, ...invites]) for (const id of [me, target.characterId]) await this.popups.release(id, ref);
     if (invites.length) await this.messenger.send([me, target.characterId], 'party:updated', { refresh: true });
-    await this.messenger.send([me, target.characterId], 'social:changed', {});
+    // The other one hears of it only when something of theirs goes: a friend in the list, my request on their screen.
+    // Any other event would tell them they were blocked.
+    const theirs = requests.some((row: { status: string; addresseeId: string }) => row.status === 'accepted' || row.addresseeId === target.characterId);
+    await this.messenger.send(theirs ? [me, target.characterId] : [me], 'social:changed', {});
     return this.blocks(me);
   }
 
@@ -99,8 +102,8 @@ export class SocialService {
   }
 
   /** Pairs among `ids` where one blocked the other, as `a|b` in both orders. */
-  async blockedPairs(ids: string[]): Promise<Set<string>> {
-    const rows = await this.db.query('SELECT "blockerId" AS a, "blockedId" AS b FROM character_blocks WHERE "blockerId" = ANY($1::uuid[]) AND "blockedId" = ANY($1::uuid[])', [ids]);
+  async blockedPairs(ids: string[], db: Queries = this.db): Promise<Set<string>> {
+    const rows = await db.query('SELECT "blockerId" AS a, "blockedId" AS b FROM character_blocks WHERE "blockerId" = ANY($1::uuid[]) AND "blockedId" = ANY($1::uuid[])', [ids]);
     return new Set(rows.flatMap(({ a, b }: { a: string; b: string }) => [`${a}|${b}`, `${b}|${a}`]));
   }
 
@@ -190,8 +193,8 @@ export class SocialService {
   }
 
   async removeFriend(me: string, characterId: string): Promise<SocialOverview> {
-    await this.db.query(`DELETE FROM friendships WHERE ${PAIR} AND status = 'accepted'`, [me, characterId]);
-    await this.messenger.send([me, characterId], 'social:changed', {});
+    const gone = await this.db.query(`WITH gone AS (DELETE FROM friendships WHERE ${PAIR} AND status = 'accepted' RETURNING id) SELECT id FROM gone`, [me, characterId]);
+    if (gone.length) await this.messenger.send([me, characterId], 'social:changed', {});
     return this.overview(me);
   }
 

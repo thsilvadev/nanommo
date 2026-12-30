@@ -18,7 +18,6 @@ export function parseChatCommand(text: string): ChatCommand | null {
 }
 
 /** Who a line still being written is for: known once the name and a space are there. */
-export function whisperTargetWhileTyping(text: string, replyTo: string | null): string | null {
-  if (/^\s*\/r\s/i.test(text)) return replyTo;
+export function whisperTargetWhileTyping(text: string): string | null {
   return /^\s*\/pm\s+(\S+)\s/i.exec(text)?.[1] ?? null;
 }

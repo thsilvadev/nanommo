@@ -289,7 +289,9 @@ export class PartyService {
       const i=(await ctx.manager.query('SELECT * FROM party_invites WHERE id=$1 FOR UPDATE',[inv.id]))[0];if(i.status!=='accepted')return;
       const a=ctx.characters.find(c=>c.id===i.inviterId)!,b=ctx.characters.find(c=>c.id===i.candidateId)!;
       const targetMember=await this.member(b.id,ctx.manager);
-      if(targetMember || a.currentMapId!==b.currentMapId || !a.appearance || !b.appearance || (i.partyId&&ctx.party?.id!==i.partyId) || (ctx.party&&ctx.party.leaderCharacterId!==a.id) || ctx.members.length>=5 || (i.mode==='auto'&&(!a.autoPartyEnabled||!b.autoPartyEnabled||!this.canUseAutoParty(a)||!this.canUseAutoParty(b)))){
+      // AutoParty answers for the whole party; an invitation only for the two who made it.
+      const blocked=await this.social.blockedPairs([b.id,a.id,...(i.mode==='auto'?ctx.members.map(m=>m.characterId):[])],ctx.manager);
+      if(targetMember || [...blocked].some(pair=>pair.startsWith(`${b.id}|`)) || a.currentMapId!==b.currentMapId || !a.appearance || !b.appearance || (i.partyId&&ctx.party?.id!==i.partyId) || (ctx.party&&ctx.party.leaderCharacterId!==a.id) || ctx.members.length>=5 || (i.mode==='auto'&&(!a.autoPartyEnabled||!b.autoPartyEnabled||!this.canUseAutoParty(a)||!this.canUseAutoParty(b)))){
         await ctx.manager.query(`UPDATE party_invites SET status='cancelled',revision=revision+1 WHERE id=$1`,[i.id]);
         if(i.mode==='request')await this.turnedDown(ctx.manager,i,'cancelled');
         return;

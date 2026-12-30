@@ -1,3 +1,14 @@
+### Jogadores no mapa e pedido para entrar no grupo — 2026-12-29
+
+API e frontend, sem migration nova (usa a `1802000000000`). **Sem push nem deploy.** Regra no SPEC 12.3.
+
+- **Botão com o número de jogadores** no lugar do texto "Players in map". Conta você: sozinho mostra 1 e fica apagado. Com companhia abre a lista, na cidade e na caça.
+- **Lista:** nível, arma, "Solo" ou "Em grupo", mensagem privada e aperto de mãos. Online primeiro, grupos juntos, offline cinza e sem botões.
+- **Pedido ao líder:** o aperto de mãos em quem já tem grupo pergunta ao líder, que tem 1 minuto. Trocar de líder ou de mapa cancela o pedido e avisa quem pediu.
+- **Correções da revisão independente do chat:** bloquear alguém também cancela o convite já aceito que esperava o fim da luta, e a AutoParty confere os bloqueios de novo na hora de juntar; `/r` vira `/pm Nome` ao digitar, para a resposta não ir a quem escreveu depois; o texto do grupo pede confirmação antes do Global mesmo depois de trocar de página ou de grupo; quem é bloqueado não recebe mais nenhum evento; o torneio mostra convites e o chat do grupo; fechar uma de duas abas não deixa mais o personagem offline; o texto do chat não passa para a próxima conta do mesmo navegador.
+
+**Validação:** `map-players` e `party-join-request` (novos) rodam os serviços reais em um PostgreSQL 16 descartável; as correções da revisão ganharam teste que falhava antes em `social-blocks`, `social-friends`, `town-roster` e no chat. Testes antigos de grupo: só falha `party-reward-cutover`, como antes. Telas: lista, chat, popup, grupo, janelas, cidade, caça e torneio, 0 falhas. Build de produção sem erro. A lista e os ícones foram vistos em imagem com dados de exemplo. **Falta:** ver no jogo com duas contas (o Docker estava desligado).
+
 ### Mensagem privada, chat do grupo, amigos e bloqueio — 2026-12-29
 
 API, frontend e migration. **Sem push nem deploy. A migration `1802000000000-SocialGraph` foi escrita e não foi executada; sem ela a API não sobe.** Regra no SPEC 12.3.

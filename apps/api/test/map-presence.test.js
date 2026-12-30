@@ -91,7 +91,7 @@ const presence = new MapPresenceService(characterRepo, redis, { syncCharacter: a
   disconnectInstance.cleanupRedisSubscribers = () => {};
   // Disconnect also broadcasts the online count to the global chat room.
   disconnectInstance.onlinePresenceService = { setOffline: async () => {}, getOnlineCount: async () => 0 };
-  disconnectInstance.server = { to: () => ({ emit: () => {} }) };
+  disconnectInstance.server = { to: () => ({ emit: () => {} }), in: () => ({ fetchSockets: async () => [] }) };
   disconnectInstance.logger = { log: () => {}, error: error => { throw error; } };
   disconnectInstance.townRoster = { setOnline: async () => {} };
   await disconnectInstance.handleDisconnect({ id: 'socket-1', characterId: 'c' });

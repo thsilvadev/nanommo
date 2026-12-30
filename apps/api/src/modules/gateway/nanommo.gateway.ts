@@ -291,6 +291,12 @@ export class NanommoGateway
     }
   }
 
+  /** The other sockets of the same character on this server. */
+  private async openSockets(client: AuthenticatedSocket): Promise<Socket[]> {
+    const sockets = await this.server.in(`char:${client.characterId}`).fetchSockets();
+    return (sockets as unknown as Socket[]).filter(socket => socket.id !== client.id);
+  }
+
   async handleDisconnect(client: AuthenticatedSocket) {
     try {
       if (client.characterId) {
@@ -306,6 +312,14 @@ export class NanommoGateway
 
         // Cleanup Redis subscribers for this character
         this.cleanupRedisSubscribers(client.characterId);
+
+        // The game still open in another tab: the character stays online, and that tab takes the events over.
+        const [open] = await this.openSockets(client);
+        if (open && !this.connectedSockets.has(client.characterId)) {
+          this.connectedSockets.set(client.characterId, open.id);
+          this.setupRedisSubscribers(client.characterId, open);
+        }
+        if (this.connectedSockets.has(client.characterId)) return;
 
         // Remove from online set
         await this.onlinePresenceService.setOffline(client.characterId);

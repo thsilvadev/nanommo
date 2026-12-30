@@ -20,12 +20,41 @@ export class ChatDraftStore {
   readonly items = signal<readonly DraftItem[]>([]);
   /** Where a line without a command goes. */
   readonly channel = signal<'global' | 'party'>('global');
+  /** Left the group with a line for it half written: the next Enter only says where the line would go now. */
+  readonly askBeforeGlobal = signal(false);
+  /** Whose line this is. */
+  private owner: string | null = null;
   /** Is there a chat on this screen? */
   readonly onScreen = signal(false);
   /** Somebody wrote in the draft from outside: the chat takes the cursor to it. */
   readonly wantsFocus = signal(false);
 
-  clear(): void { this.set(''); }
+  clear(): void { this.set(''); this.askBeforeGlobal.set(false); }
+
+  /** The player chose where the line goes. */
+  setChannel(channel: 'global' | 'party'): void { this.channel.set(channel); this.askBeforeGlobal.set(false); }
+
+  /** The group is gone: what was being written for it is not for everybody. */
+  leaveParty(): void {
+    if (this.channel() !== 'party') return;
+    this.channel.set('global');
+    this.askBeforeGlobal.set(!!this.text().trim() && !this.text().trimStart().startsWith('/'));
+  }
+
+  /** The line is of one character: the next one to log in here does not find it. */
+  writtenBy(characterId: string): void {
+    if (this.owner && this.owner !== characterId) { this.clear(); this.channel.set('global'); }
+    this.owner = characterId;
+  }
+
+  /** `/r ` becomes `/pm Name `: who gets it stays the same, and in sight, whoever writes meanwhile. */
+  addressReply(name: string): boolean {
+    const [reply] = /^\s*\/r\s/i.exec(this.text()) ?? [];
+    if (!reply) return false;
+    const start = `/pm ${name} `;
+    this.set(start + this.text().slice(reply.length), start.length);
+    return true;
+  }
 
   /**
    * The whole new text, and where the cursor is in it: what comes after the cursor was already there. An item touched by

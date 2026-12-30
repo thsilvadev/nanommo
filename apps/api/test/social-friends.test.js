@@ -114,6 +114,19 @@ const refused = (promise, expected) => assert.rejects(promise, error => { assert
     await refused(invite(caio, 'Ana'), 'TARGET_BUSY');
     await refused(invite(ana, 'Caio'), 'UNBLOCK_FIRST');
 
+    // Blocked while the accepted invitation waits for the battle to end: it no longer joins them.
+    await db.query('DELETE FROM party_invites'); await db.query('DELETE FROM character_blocks');
+    const joins = new PartyService(db, {}, { getMapById: () => ({ type: 'town' }) }, { drain: async () => {} }, popups, social);
+    const accepted = mode => insert(db, 'party_invites', { inviterId: ana.id, candidateId: caio.id, mode, status: 'accepted', clientRequestId: `${Math.random()}`, expiresAt: new Date(Date.now() + 60000) });
+    await accepted('manual');
+    await social.block(caio.id, 'Ana');
+    assert.equal((await db.query('SELECT status FROM party_invites'))[0].status, 'cancelled');
+    await accepted('manual'); await accepted('auto'); // as if made in the same instant as the block
+    await joins.tryAccepted();
+    assert.equal((await db.query('SELECT 1 FROM party_members')).length, 0);
+    assert.equal((await db.query(`SELECT 1 FROM party_invites WHERE status <> 'cancelled'`)).length, 0);
+    await db.query('DELETE FROM character_blocks'); await db.query('INSERT INTO character_blocks ("blockerId", "blockedId") VALUES ($1, $2)', [ana.id, caio.id]);
+
     // AutoParty: no popup, and never two who blocked each other.
     await db.query('DELETE FROM party_invites');
     await db.query(`UPDATE characters SET "autoPartyEnabled" = true, "currentMapId" = 'map_ipora_beach_1', status = 'grinding', "mapEnteredAt" = now() WHERE id = ANY($1::uuid[])`, [[ana.id, bia.id, caio.id, duda.id]]);

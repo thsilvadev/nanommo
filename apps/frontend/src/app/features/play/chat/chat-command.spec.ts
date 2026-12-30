@@ -15,10 +15,9 @@ describe('Chat commands', () => {
   });
 
   it('knows who it is for once the name and a space are written', () => {
-    expect(whisperTargetWhileTyping('/pm Ana ', null)).toBe('Ana');
-    expect(whisperTargetWhileTyping('/pm Ana oi', null)).toBe('Ana');
-    for (const text of ['/pm', '/pm ', '/pm Ana', 'pm Ana ', '/r ']) expect(whisperTargetWhileTyping(text, null)).withContext(text).toBeNull();
-    expect(whisperTargetWhileTyping('/r ', 'Bia')).toBe('Bia');
+    expect(whisperTargetWhileTyping('/pm Ana ')).toBe('Ana');
+    expect(whisperTargetWhileTyping('/pm Ana oi')).toBe('Ana');
+    for (const text of ['/pm', '/pm ', '/pm Ana', 'pm Ana ', '/r ']) expect(whisperTargetWhileTyping(text)).withContext(text).toBeNull();
   });
 });
 

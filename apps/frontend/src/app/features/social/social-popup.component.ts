@@ -1,7 +1,7 @@
 import { Component, computed, inject } from '@angular/core';
 import { CharacterStore } from '../../core/game.store';
 import { LocaleService } from '../../core/locale.service';
-import { PartyStore } from '../../core/party.store';
+import { PartyStore, whoAnswers } from '../../core/party.store';
 import { SocialStore } from '../../core/social.store';
 import { UiClockService } from '../../core/ui-clock.service';
 
@@ -40,9 +40,11 @@ export class SocialPopupComponent {
   protected readonly popup = computed<Popup | null>(() => {
     const me = this.character.character()?.id;
     const live = (row: { expiresAt: string }) => Date.parse(row.expiresAt) > this.now();
-    const invite = this.party.invites().find((row) => row.status === 'offered' && row.candidateId === me && live(row));
+    const invite = this.party.invites().find((row) => row.status === 'offered' && whoAnswers(row) === me && live(row));
+    const toJoin = invite?.mode === 'request';
     if (invite) return {
-      title: 'Group invitation', text: '{name} invites you to a group.', name: invite.inviterName || invite.inviterId, expiresAt: invite.expiresAt, busy: this.party.busy(),
+      title: toJoin ? 'Request to join the group' : 'Group invitation', text: toJoin ? '{name} wants to join your group.' : '{name} invites you to a group.',
+      name: (toJoin ? invite.candidateName : invite.inviterName) || '?', expiresAt: invite.expiresAt, busy: this.party.busy(),
       answer: (accept) => void (accept ? this.party.accept(invite.id) : this.party.cancelInvite(invite.id)),
     };
     const request = this.social.request();

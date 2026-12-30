@@ -240,7 +240,7 @@ describe('IdleChatComponent slash commands', () => {
 });
 
 describe('IdleChatComponent private messages, group and reading', () => {
-  let fixture: any, chat: IdleChatComponent, el: HTMLElement, incoming: Subject<any>, sent: any[], reply: (payload: any) => any, party: ReturnType<typeof signal<any>>, history: Record<string, any[]>;
+  let fixture: any, chat: IdleChatComponent, el: HTMLElement, incoming: Subject<any>, sent: any[], reply: (payload: any) => any, party: ReturnType<typeof signal<any>>, loaded: ReturnType<typeof signal<any>>, character: ReturnType<typeof signal<any>>, history: Record<string, any[]>;
   let serial = 0;
   const me = { senderCharacterId: 'hero', username: 'Hero' }, ana = { senderCharacterId: 'ana', username: 'Ana' };
   const line = (channel: string, message: string, extra: any = ana) => ({ id: `row-${++serial}`, channel, message, sentAt: new Date(Date.now() - 1_000_000 + serial).toISOString(), ...extra });
@@ -253,7 +253,7 @@ describe('IdleChatComponent private messages, group and reading', () => {
 
   beforeEach(async () => {
     for (const key of Object.keys(localStorage)) if (key.startsWith('nanommo.chat')) localStorage.removeItem(key);
-    incoming = new Subject(); sent = []; history = {}; party = signal<any>(null);
+    incoming = new Subject(); sent = []; history = {}; party = signal<any>(null); loaded = signal(true); character = signal<any>({ id: 'hero' });
     reply = (payload) => line(payload.channel, payload.message, { ...me, targetName: payload.target, items: payload.items && [{ itemId: 'mat_herbs' }] });
     TestBed.configureTestingModule({
       imports: [IdleChatComponent],
@@ -261,8 +261,8 @@ describe('IdleChatComponent private messages, group and reading', () => {
         { provide: ApiService, useValue: { get: (path: string) => of(history[/history\/(\w+)/.exec(path)?.[1] ?? ''] ?? []), post: (_path: string, body: any) => of([{ characterId: body.name.toLowerCase(), name: body.name }]) } },
         { provide: GameSocketService, useValue: { connected: true, connect() {}, on: (event: string) => event === 'chat:message' ? incoming : new Subject(), onConnectionState: () => new Subject(), emit: async (event: string, payload: any) => { sent.push([event, payload]); return reply(payload); } } },
         { provide: TownStore, useValue: { isTown: () => false } },
-        { provide: CharacterStore, useValue: { character: signal({ id: 'hero' }) } },
-        { provide: PartyStore, useValue: { party } },
+        { provide: CharacterStore, useValue: { character } },
+        { provide: PartyStore, useValue: { party, loaded } },
       ],
     });
     TestBed.inject(LocaleService).setLocale('en-US');
@@ -282,8 +282,58 @@ describe('IdleChatComponent private messages, group and reading', () => {
     expect(el.querySelectorAll('.whisper-row').length).toBe(2);
     expect(field().value).toBe('');
     type('/r '); expect(field().classList).toContain('to-one');
+    expect(field().value).withContext('who gets it is on the screen').toBe('/pm Ana ');
     await send('/r já vou');
     expect(sent.at(-1)).toEqual(['chat:send', { channel: 'whisper', message: 'já vou', target: 'Ana' }]);
+  });
+
+  it('/r answers whoever wrote before it was typed, not whoever writes meanwhile', async () => {
+    await receive(line('whisper', 'oi', { ...ana, targetName: 'Hero' }));
+    type('/r segredo');
+    await receive(line('whisper', 'e aí', { senderCharacterId: 'bob', username: 'Bob', targetName: 'Hero' }));
+    await send();
+    expect(sent).toEqual([['chat:send', { channel: 'whisper', message: 'segredo', target: 'Ana' }]]);
+    // Typed with nobody to answer: the first one who writes is not sent it by surprise.
+    TestBed.inject(ChatDraftStore).clear(); fixture.componentInstance.messages.set([]);
+    type('/r oi');
+    await receive(line('whisper', 'olá', { senderCharacterId: 'bob', username: 'Bob', targetName: 'Hero' }));
+    await send();
+    expect([sent.length, field().value]).toEqual([1, '/pm Bob oi']);
+  });
+
+  it('a line for the group asks before going to the Global, even in another group or after another page', async () => {
+    party.set({ id: 'p' }); await settle();
+    el.querySelector<HTMLButtonElement>('.party-channel')!.click();
+    type('segredo do grupo');
+    party.set(null); await settle();
+    party.set({ id: 'other' }); await settle();
+    fixture.destroy(); fixture = TestBed.createComponent(IdleChatComponent); chat = fixture.componentInstance; el = fixture.nativeElement; document.body.append(el); await settle();
+    await send();
+    expect([sent.length, field().value]).toEqual([0, 'segredo do grupo']);
+    // Choosing where it goes is an answer.
+    party.set(null); await settle(); party.set({ id: 'p' }); await settle();
+    el.querySelector<HTMLButtonElement>('.party-channel')!.click();
+    party.set(null); await settle(); party.set({ id: 'p' }); await settle();
+    el.querySelector<HTMLButtonElement>('.chat-channel button')!.click();
+    await send();
+    expect(sent.at(-1)).toEqual(['chat:send', { channel: 'global', message: 'segredo do grupo' }]);
+  });
+
+  it('before the group is known the line stays for the group', async () => {
+    TestBed.inject(ChatDraftStore).channel.set('party');
+    loaded.set(false); party.set(null); await settle();
+    expect(TestBed.inject(ChatDraftStore).channel()).toBe('party');
+    loaded.set(true); await settle();
+    expect(TestBed.inject(ChatDraftStore).channel()).toBe('global');
+  });
+
+  it('another character on this browser starts with an empty line', async () => {
+    const draft = TestBed.inject(ChatDraftStore);
+    type('/pm Ana segredo'); await settle();
+    character.set(null); await settle();
+    expect(draft.text()).toBe('/pm Ana segredo');
+    character.set({ id: 'someone-else', name: 'Other' }); await settle();
+    expect([draft.text(), draft.channel()]).toEqual(['', 'global']);
   });
 
   it('says what is missing, and never sends a private line to the Global', async () => {
@@ -326,7 +376,7 @@ describe('IdleChatComponent private messages, group and reading', () => {
     expect(el.querySelector('.chat-channel')).toBeNull();
     await send();
     expect([sent.length, field().value]).toEqual([1, 'segredo do grupo']);
-    expect(rows().at(-1)).toContain('You are no longer in a group.');
+    expect(rows().at(-1)).toContain('You left the group');
     await send();
     expect(sent.at(-1)).toEqual(['chat:send', { channel: 'global', message: 'segredo do grupo' }]);
   });

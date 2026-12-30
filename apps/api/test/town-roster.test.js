@@ -339,12 +339,26 @@ test('gateway: stale socket disconnect does not put the character to sleep', asy
   gw.cleanupRedisSubscribers = () => calls.push('cleanup');
   gw.onlinePresenceService = { setOffline: async () => calls.push('offline'), getOnlineCount: async () => 1 };
   gw.townRoster = { setOnline: async (id, on) => calls.push(`town:${id}:${on}`) };
-  gw.server = { to: () => ({ emit: () => {} }) };
+  gw.server = { to: () => ({ emit: () => {} }), in: () => ({ fetchSockets: async () => [] }) };
   gw.logger = { log: () => {}, error: e => { throw e; } };
   await gw.handleDisconnect({ id: 'socket-old', characterId: 'c' });
   assert.deepStrictEqual(calls, [], 'an old socket closing after a reconnect touches nothing');
   await gw.handleDisconnect({ id: 'socket-new', characterId: 'c' });
   assert.ok(calls.includes('town:c:false'));
+});
+
+test('gateway: closing one tab of two keeps the character online, and the other tab gets its events', async () => {
+  const calls = [];
+  const gw = Object.create(NanommoGateway.prototype);
+  gw.connectedSockets = new Map([['c', 'tab-2']]);
+  gw.cleanupRedisSubscribers = () => calls.push('cleanup');
+  gw.setupRedisSubscribers = (id, socket) => calls.push(`listen:${socket.id}`);
+  gw.onlinePresenceService = { setOffline: async () => calls.push('offline'), getOnlineCount: async () => 1 };
+  gw.townRoster = { setOnline: async () => calls.push('sleep') };
+  gw.server = { to: () => ({ emit: () => {} }), in: room => ({ fetchSockets: async () => { assert.equal(room, 'char:c'); return [{ id: 'tab-1' }, { id: 'tab-2' }]; } }) };
+  gw.logger = { log: () => {}, error: e => { throw e; } };
+  await gw.handleDisconnect({ id: 'tab-2', characterId: 'c' });
+  assert.deepStrictEqual([calls, gw.connectedSockets.get('c')], [['cleanup', 'listen:tab-1'], 'tab-1']);
 });
 
 test('gateway: logs the transport reason directly when a socket is disconnected', async () => {

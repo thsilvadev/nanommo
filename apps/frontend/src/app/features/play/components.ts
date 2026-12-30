@@ -66,6 +66,9 @@ import { EssenceDialogComponent } from './essence-dialog.component';
 import { EssenceSplitComponent } from './essence-split.component';
 import { TownTeleportComponent } from './town-teleport.component';
 import { QuestTrackerComponent } from './quest-tracker.component';
+import { MapPlayersStore } from '../../core/map-players.store';
+import { PlayersButtonComponent } from './players/players-button.component';
+import { PlayersPanelComponent } from './players/players-panel.component';
 import { QuestGuideStore } from '../../core/quest-guide.store';
 import { WindowButtonComponent } from './windows/window-button.component';
 import { ChatNoticeService } from '../../core/chat-notice.service';
@@ -216,7 +219,7 @@ function recommendedLevelColor(recommended: number, level: number | undefined): 
   return level >= recommended ? '#86c97a' : recommended - level <= 5 ? '#f0c85a' : '#ff7a68';
 }
 
-@Component({ selector: 'app-map-board', standalone: true, imports: [FirstTripHintComponent, QuestTrackerComponent, HungerHelpComponent, CommonModule, TownSceneComponent, TownViewToggleComponent, ArenaToggleComponent, ArenaSceneComponent, WindowButtonComponent], templateUrl: './map-board.html', styleUrl: './map-board.css', 
+@Component({ selector: 'app-map-board', standalone: true, imports: [FirstTripHintComponent, QuestTrackerComponent, HungerHelpComponent, CommonModule, TownSceneComponent, TownViewToggleComponent, ArenaToggleComponent, ArenaSceneComponent, WindowButtonComponent, PlayersButtonComponent, PlayersPanelComponent], templateUrl: './map-board.html', styleUrl: './map-board.css', 
   // Here because map-board.css is at its size budget.
   styles: [`
 /* Clouds past the art's edges, which fade into them; again on top, over the ends of the mist. Farther out, the plain colour. */
@@ -242,6 +245,7 @@ function recommendedLevelColor(recommended: number, level: number | undefined): 
 }
 `] })
 export class MapBoard implements OnChanges, OnDestroy, AfterViewInit {
+  protected readonly players = inject(MapPlayersStore);
   protected readonly windows = inject(GameWindowsStore);
   /** Pixels at the bottom of the canvas covered by the chat. The canvas is drawn there, but nothing important is framed there. */
   readonly bottomInset = input(0);
@@ -630,7 +634,7 @@ export class MapBoard implements OnChanges, OnDestroy, AfterViewInit {
     const route=this.party?.party?.()?.routeActivity;
     if(c.travelIntent&&route?.kind==='route'&&c.travelIntent.partyId){const total=Number(c.travelIntent.lastDurationSeconds)*1000;const remaining=route.paused?Number(route.remainingMs):Math.max(0,Number(route.segmentDueAt)-now);return Number.isFinite(total)&&total>0?Math.round(Math.max(0,Math.min(1,1-remaining/total))*1000)/10:0;}
     if(c.travelIntent){const intent=c.travelIntent;progress=Math.max(0,Math.min(1,Number(intent.segmentProgress??0)));duration=Number(intent.lastDurationSeconds??30);const last=Date.parse(String(intent.lastAccruedAt??now));if(!activeBattle&&!intent.waitingForBattle&&intent.speedPaused!==true&&Number.isFinite(duration)&&duration>0&&Number.isFinite(last))progress=Math.min(1,progress+Math.max(0,now-last)/1000/duration);}
-    else{const map=this.currentMap();const cycle=c.gatheringCycle??{};const population=Math.max(1,this.playersInMap());duration=Math.max(30,12*Number(map?.mapLength??25)+30*(population-1)-(Math.max(1,Number(c.gatheringLevel??1))-1))+Math.max(0,Number(cycle.varianceSeconds??0));progress=Math.max(0,Math.min(1,Number(cycle.progress??0)));const last=Date.parse(String(cycle.lastUpdatedAt??now));if(Number.isFinite(last)&&duration>0)progress=Math.min(1,progress+this.nonBattleElapsedSeconds(last,now)/duration);}
+    else{const map=this.currentMap();const cycle=c.gatheringCycle??{};const population=this.playersInMap();duration=Math.max(30,12*Number(map?.mapLength??25)+30*(population-1)-(Math.max(1,Number(c.gatheringLevel??1))-1))+Math.max(0,Number(cycle.varianceSeconds??0));progress=Math.max(0,Math.min(1,Number(cycle.progress??0)));const last=Date.parse(String(cycle.lastUpdatedAt??now));if(Number.isFinite(last)&&duration>0)progress=Math.min(1,progress+this.nonBattleElapsedSeconds(last,now)/duration);}
     return Math.round(progress*1000)/10;
   }
   currentMap(){return this.maps.find(m=>m.id===this.character.character()?.currentMapId)??this.maps.find(m=>m.id===TOWN_MAP_ID)??null}
@@ -726,7 +730,8 @@ export class MapBoard implements OnChanges, OnDestroy, AfterViewInit {
     if(fy>cy)return{x:center.x,y:top};
     return{x:center.x,y:top+153};
   }
-  playersInMap(){const id=this.character.character()?.currentMapId;return id&&this.battle.mapPresence()?.mapId===id?this.battle.mapPresence()?.playersOnMap??0:0}
+  /** Counting me: never zero, even before the server says. */
+  playersInMap(){const id=this.character.character()?.currentMapId,presence=this.battle.mapPresence();return Math.max(1,id&&presence?.mapId===id?presence.playersOnMap??1:1)}
   /**
    * Fog of war. The template asks this for each of the 195 cells on every change
    * detection; the answer only changes with the maps or the discovered set, so it is

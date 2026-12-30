@@ -7,7 +7,7 @@ const { SocialGraph1802000000000 } = require('../dist/apps/api/src/database/migr
 (async () => {
   const db = await currentDb('social_blocks');
   try {
-    const { social, redis } = socialOn(db);
+    const { social, redis, sent } = socialOn(db);
     const ana = await player(db, 'Ana'), bia = await player(db, 'Bia'), shout = await player(db, 'BIA');
     const names = rows => rows.map(row => row.name);
 
@@ -28,6 +28,15 @@ const { SocialGraph1802000000000 } = require('../dist/apps/api/src/database/migr
     assert.deepEqual(await social.unblock(ana.id, bia.id), []);
     await social.assertCanReach(bia.id, ana.id);
 
+    // Strangers: the one who is blocked, or "unfriended", gets no event that would give it away.
+    const reached = who => sent().filter(row => row.characterIds.includes(who.id)).length;
+    const before = reached(bia);
+    await social.block(ana.id, 'Bia'); await social.unblock(ana.id, bia.id); await social.removeFriend(ana.id, bia.id);
+    await insert(db, 'friendships', { requesterId: bia.id, addresseeId: ana.id, status: 'pending', expiresAt: new Date(Date.now() + 60000) });
+    await social.block(ana.id, 'Bia'); await social.unblock(ana.id, bia.id);
+    assert.equal(reached(bia), before);
+    assert.equal((await db.query('SELECT 1 FROM friendships')).length, 0);
+
     // Blocking ends the friendship, and a party invitation still on the screen.
     await insert(db, 'friendships', { requesterId: bia.id, addresseeId: ana.id, status: 'accepted' });
     const invite = await insert(db, 'party_invites', { inviterId: bia.id, candidateId: ana.id, mode: 'manual', status: 'offered', expiresAt: new Date(Date.now() + 60000) });
@@ -36,6 +45,7 @@ const { SocialGraph1802000000000 } = require('../dist/apps/api/src/database/migr
     assert.equal((await db.query('SELECT 1 FROM friendships')).length, 0);
     assert.equal((await db.query('SELECT status FROM party_invites'))[0].status, 'cancelled');
     assert.equal(await redis.get(`popup:${ana.id}`), null, 'the screen is free again');
+    assert.ok(sent('social:changed').at(-1).characterIds.includes(bia.id), 'a friend who is gone from the list must leave hers too');
 
     // 200 at most.
     await db.query(`WITH u AS (INSERT INTO users (email, provider) SELECT 'n' || n || '@x.test', 'local' FROM generate_series(1, 199) n RETURNING id)

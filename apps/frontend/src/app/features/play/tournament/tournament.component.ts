@@ -14,6 +14,9 @@ import { LoginMusicService } from '../../../shared/login-music.service';
 import { ApiService } from '../../../core/api.service';
 import { BattleStore, CharacterStore } from '../../../core/game.store';
 import { CatalogService } from '../../../core/catalog.service';
+import { PartyStore } from '../../../core/party.store';
+import { SocialStore } from '../../../core/social.store';
+import { SocialPopupComponent } from '../../social/social-popup.component';
 import { ChatItem, chatPlainText } from '../../../core/chat-items';
 import { IdleChatComponent } from '../idle-chat.component';
 import { ArenaSceneComponent, type ArenaSpectatorSource } from '../arena/arena-scene.component';
@@ -54,7 +57,7 @@ interface MatchOwn { actorId: string; lines: GambitLine[]; decisions: OwnDecisio
 
 @Component({
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterLink, IdleChatComponent, ArenaSceneComponent, TournamentUnitCardComponent, TournamentLedgerComponent, TournamentTabsComponent,
+  imports: [CommonModule, FormsModule, RouterLink, IdleChatComponent, SocialPopupComponent, ArenaSceneComponent, TournamentUnitCardComponent, TournamentLedgerComponent, TournamentTabsComponent,
     TournamentVictoryComponent, TournamentBattleIntroComponent, GameSettingsComponent, TournamentSetupComponent,
     TournamentRankingsComponent, TournamentPadlockComponent, ArenaCameraSelectorComponent, TournamentShowcaseComponent, TournamentMatchClockComponent, TournamentCountdownComponent, NowPlayingTickerComponent],
   providers: [TournamentMusicService, NowPlayingService],
@@ -64,6 +67,8 @@ interface MatchOwn { actorId: string; lines: GambitLine[]; decisions: OwnDecisio
 export class TournamentComponent implements OnInit, OnDestroy {
   private readonly destroyed$ = new Subject<void>();
   private readonly notifications = inject(BrowserNotificationsService);
+  private readonly party = inject(PartyStore);
+  private readonly social = inject(SocialStore);
   private readonly audio = inject(GameAudioService);
   private readonly music = inject(TournamentMusicService);
   private readonly nowPlaying = inject(NowPlayingService);
@@ -279,6 +284,8 @@ export class TournamentComponent implements OnInit, OnDestroy {
 
   ngOnInit() {
     this.socket.connect();
+    // This page is outside /play, and the chat, the group and the invitations are the same here.
+    this.party.start(); this.social.start();
     this.watchLive();
     this.socket.on<{ channel?: string; senderCharacterId?: string; message?: string; type?: string; items?: ChatItem[] }>('chat:message')
       .pipe(takeUntil(this.destroyed$)).subscribe(row => this.chatSpeech(row));
@@ -293,6 +300,7 @@ export class TournamentComponent implements OnInit, OnDestroy {
 
   ngOnDestroy() {
     this.destroyed = true;
+    this.party.stop(); this.social.stop();
     this.lootSubscription?.unsubscribe();
     this.destroyed$.next();
     this.destroyed$.complete();

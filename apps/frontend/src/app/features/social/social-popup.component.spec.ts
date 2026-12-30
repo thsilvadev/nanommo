@@ -43,6 +43,17 @@ describe('SocialPopupComponent', () => {
     expect(store.cancelInvite).toHaveBeenCalledWith('inv');
   });
 
+  it('asks the leader about whoever wants to join, and not whoever asked', () => {
+    const request = { mode: 'request', candidateName: 'Yuri' };
+    invites.set([offer({ ...request, inviterId: 'leader', candidateId: 'hero' })]);
+    expect(render().nativeElement.querySelector('.invite-popup')).toBeNull();
+    invites.set([offer({ ...request, inviterId: 'hero', candidateId: 'y' })]);
+    const el: HTMLElement = render().nativeElement;
+    expect(el.textContent).toContain('Yuri wants to join your group.');
+    el.querySelector('button')!.click();
+    expect(store.accept).toHaveBeenCalledWith('inv');
+  });
+
   it('stays in front of a game window, so it can be answered', () => {
     invites.set([offer()]);
     const el: HTMLElement = render().nativeElement;

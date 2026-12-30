@@ -6,7 +6,7 @@ import { CommonModule } from '@angular/common';
 import { Component, computed, inject, signal } from '@angular/core';
 import { CharacterStore } from '../../core/game.store';
 import { LocaleService } from '../../core/locale.service';
-import { PartyMember, PartyStore } from '../../core/party.store';
+import { PartyMember, PartyStore, whoAnswers } from '../../core/party.store';
 import { sharedActorResources, sharedActorStatuses, isSharedBattleCurrent } from '../../core/party-projection';
 import { CharacterSummary } from './components';
 import { UiClockService } from '../../core/ui-clock.service';
@@ -36,8 +36,8 @@ export class PartyPanelComponent {
   }
   readonly isLeader = computed(() => this.party.party()?.leaderCharacterId === this.character.character()?.id);
   readonly ownMember = computed(() => this.party.members().find(member => member.characterId === this.character.character()?.id));
-  /** Invites I sent, and accepted ones waiting for a battle boundary; an offer to me is the popup (SocialPopupComponent). */
-  readonly activeInvites = computed(() => this.party.invites().filter(invite => ['offered','accepted'].includes(invite.status) && !(invite.status==='offered' && invite.candidateId===this.character.character()?.id)));
+  /** What I sent (invites and requests to join), and accepted ones waiting for a battle boundary; what waits for my answer is the popup (SocialPopupComponent). */
+  readonly activeInvites = computed(() => this.party.invites().filter(invite => ['offered','accepted'].includes(invite.status) && !(invite.status==='offered' && whoAnswers(invite)===this.character.character()?.id)));
   readonly partyError = computed(() => socialText(this.locale, this.party.lastErrorCode()) ?? this.locale.t(this.party.lastErrorCode() || this.party.error()));
   resources(member: PartyMember) {
     const battle = this.party.battle();

@@ -33,7 +33,7 @@ function setup(narrow = false, currentMapId = 'field') {
     { provide: CharacterStore, useValue: { character: signal({ id: 'me', currentMapId, status: 'idle', level: 1, lastGrindStance: 'hunting', discoveredMapIds: maps.map((map) => map.id) }) } },
     { provide: BattleStore, useValue: { lastResolved: signal(null), active: signal(null), queue: signal([]), mapPresence: signal(null) } },
     { provide: InventoryStore, useValue: { items: signal([]), equipment: signal([]), draggedItemId: signal(null) } },
-    { provide: PartyStore, useValue: { party: signal(null), battle: signal(null) } },
+    { provide: PartyStore, useValue: { party: signal(null), battle: signal(null), loaded: signal(true) } },
     { provide: TownStore, useValue: { isTown: () => false, selectedCharacter: signal(null) } },
     { provide: VendorStore, useValue: { selectedNpcId: signal(''), availableQuestNotifications: signal([]) } },
     { provide: QuestGuideStore, useValue: { marks: signal({}), active: signal([]), offered: signal([]), firstWeapon: signal(null) } },
@@ -397,11 +397,10 @@ describe('Map framing above the chat', () => {
     const meta = rect(fixture.nativeElement.querySelector('.map-meta')), buttons = rect(fixture.nativeElement.querySelector('.map-buttons'));
     expect(meta.right).toBeLessThanOrEqual(buttons.left);
     expect(view.right - meta.right).toBeLessThan(120);
-    // The gauge and "Players in map" both end above the bag's first place (116 px down), where they fit beside the map's name.
+    // The gauge and the players button both end above the bag's first place (116 px down), where they fit beside the map's name.
     if (window.innerWidth <= 1340) return;
     fixture.nativeElement.querySelector('.map-meta').insertAdjacentHTML('afterbegin', '<div style="height:27px;width:220px"></div>');
-    const players = fixture.nativeElement.querySelector('.map-meta > span') as HTMLElement;
-    expect(getComputedStyle(players).fontSize).toBe('18px');
+    const players = fixture.nativeElement.querySelector('app-players-button button') as HTMLElement;
     expect(rect(players).bottom - view.top).toBeLessThanOrEqual(116);
   });
 });

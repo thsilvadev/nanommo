@@ -93,10 +93,8 @@ export class IdleChatComponent implements OnInit, AfterViewInit, OnDestroy {
   private readonly inParty = computed(() => this.party.party()?.id ?? null);
   /** Who sent me the last private message: `/r` answers them. */
   readonly replyTo = computed(() => this.messages().filter(row => row.channel === 'whisper' && !!row.senderCharacterId && row.senderCharacterId !== this.me() && !this.social.isBlocked(row.senderCharacterId)).at(-1)?.username ?? null);
-  readonly whisperTarget = computed(() => whisperTargetWhileTyping(this.draft.text(), this.replyTo()));
+  readonly whisperTarget = computed(() => whisperTargetWhileTyping(this.draft.text()));
   readonly placeholder = computed(() => this.locale.t(this.draft.channel() === 'party' ? 'Message the group…' : 'Message Global…'));
-  /** Left the group with a line for it half written: the next Enter only says where the line would go now. */
-  private readonly askBeforeGlobal = signal(false);
   /** Scrolled up to read. */
   private readonly reading = signal(false);
   /** Something arrived below what is being read. */
@@ -123,14 +121,10 @@ export class IdleChatComponent implements OnInit, AfterViewInit, OnDestroy {
   constructor(private readonly api: ApiService, private readonly socket: GameSocketService) {
     effect(() => { if (!this.closed()) { this.unread.set(0); this.scrollToBottom(); } }, { allowSignalWrites: true });
     effect(() => {
-      const party = this.inParty();
-      untracked(() => {
-        if (party) { this.askBeforeGlobal.set(false); void this.loadPartyHistory(); return; }
-        if (this.draft.channel() !== 'party') return;
-        this.draft.channel.set('global');
-        this.askBeforeGlobal.set(!!this.draft.text().trim() && !this.draft.text().trimStart().startsWith('/'));
-      });
+      const party = this.inParty(), known = this.party.loaded();
+      untracked(() => { if (party) void this.loadPartyHistory(); else if (known) this.draft.leaveParty(); });
     }, { allowSignalWrites: true });
+    effect(() => { const me = this.me(); if (me) untracked(() => this.draft.writtenBy(me)); }, { allowSignalWrites: true });
     effect(() => { if (this.draft.wantsFocus()) untracked(() => this.focusDraft()); }, { allowSignalWrites: true });
   }
 
@@ -167,8 +161,10 @@ export class IdleChatComponent implements OnInit, AfterViewInit, OnDestroy {
     }));
     this.subscriptions.push(this.socket.on<ChatRow>('chat:journal').subscribe(row => this.append({ ...row, channel: 'journal' })));
     this.subscriptions.push(this.notices.notices$.subscribe(notice => this.appendLocal(notice.message, notice.severity)));
-    this.subscriptions.push(this.socket.on<{ candidateName?: string | null; reason?: string }>('party:inviteDeclined').subscribe(notice => {
-      const text = notice?.reason === 'expired' ? '{name} did not answer the invite.' : '{name} declined the invite.';
+    this.subscriptions.push(this.socket.on<{ candidateName?: string | null; reason?: string; mode?: string }>('party:inviteDeclined').subscribe(notice => {
+      const text = notice?.mode === 'request'
+        ? notice.reason === 'expired' ? '{name} did not answer your request to join the group.' : notice.reason === 'cancelled' ? 'Your request to join the group is no longer valid.' : '{name} declined your request to join the group.'
+        : notice?.reason === 'expired' ? '{name} did not answer the invite.' : '{name} declined the invite.';
       this.notices.error(this.locale.t(text).replace('{name}', notice?.candidateName || '?'));
     }));
     this.subscriptions.push(this.socket.onConnectionState().subscribe(state => {
@@ -276,10 +272,16 @@ export class IdleChatComponent implements OnInit, AfterViewInit, OnDestroy {
 
   onDraftInput(event: Event): void {
     const field = event.target as HTMLInputElement;
+    const before = field.value.length - (field.selectionStart ?? field.value.length);
     const caret = this.draft.set(field.value, field.selectionStart ?? field.value.length);
     // An item lost a piece and left whole.
     if (caret !== null) { field.value = this.draft.text(); field.setSelectionRange(caret, caret); }
-    if (!field.value.trim()) this.askBeforeGlobal.set(false);
+    const replyTo = this.replyTo();
+    if (replyTo && this.draft.addressReply(replyTo)) {
+      field.value = this.draft.text();
+      field.setSelectionRange(field.value.length - before, field.value.length - before);
+    }
+    if (!field.value.trim()) this.draft.askBeforeGlobal.set(false);
     this.open.set(true);
   }
 
@@ -295,8 +297,10 @@ export class IdleChatComponent implements OnInit, AfterViewInit, OnDestroy {
     if (command?.kind === 'reply') {
       const target = this.replyTo();
       if (!target) { this.notices.error(this.locale.t('Nobody sent you a private message yet.')); return; }
-      if (!command.body) { this.notices.error(this.locale.t('Write /r and the message.')); return; }
-      return this.sendLine('whisper', command.body, wire.items, target);
+      // Whoever wrote after `/r` was typed: the player sees the name before anything goes.
+      this.draft.addressReply(target);
+      this.notices.info(this.locale.t('Your answer goes to {name}. Press Enter again to send it.').replace('{name}', target));
+      return;
     }
     if (command?.kind === 'block') {
       if (!command.name) { this.notices.error(this.locale.t('Write /block and the name.')); return; }
@@ -305,9 +309,9 @@ export class IdleChatComponent implements OnInit, AfterViewInit, OnDestroy {
     }
     // Any other slash command is a local intent: it never reaches a channel.
     if (text.startsWith('/')) { this.draft.clear(); await this.runCommand(text); return; }
-    if (this.askBeforeGlobal()) {
-      this.askBeforeGlobal.set(false);
-      this.notices.error(this.locale.t('You are no longer in a group. Send again to say it in the Global chat.'));
+    if (this.draft.askBeforeGlobal() && this.draft.channel() === 'global') {
+      this.draft.askBeforeGlobal.set(false);
+      this.notices.error(this.locale.t('You left the group, so this line would go to the Global chat. Press Enter again to send it.'));
       return;
     }
     return this.sendLine(this.draft.channel(), text, wire.items);
