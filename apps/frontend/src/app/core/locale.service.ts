@@ -57,6 +57,9 @@ const TRANSLATIONS: Record<GameLocale, Record<string, string>> = {
     "CHAT_TOO_FAST": "Espere um segundo antes da próxima mensagem.",
     "CHAT_ITEM_GONE": "Um item da mensagem não está mais com você. Apague-o para enviar.",
     "TOO_MANY_CHAT_ITEMS": "Até 3 itens em cada mensagem.",
+    "{map}: 1 player. See them up close": "{map}: 1 jogador. Ver de perto",
+    "{map}: {count} players. See them up close": "{map}: {count} jogadores. Ver de perto",
+    "{name}, level {level}": "{name}, nível {level}",
     "Take the items to {name}.": "Vá entregar os itens para {name}.",
     "Go talk to {name}.": "Vá falar com {name}.",
     // Players on this map

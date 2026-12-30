@@ -16,6 +16,7 @@ import { CharacterFaceService } from './arena/character-face.service';
 import { MapBoard } from './components';
 import { FIRST_HUNT_MAP } from './first-trip';
 import { GrindComponent } from './grind.component';
+import { ZOOM_MIN, maxZoom } from './world-map/world-zoom';
 import { GAME_WINDOW_DEFS } from './windows/game-window-defs';
 
 const field = (id: string, x: number, y: number) => ({ id, name: id, type: 'grind', coordinates: { x, y } });
@@ -326,7 +327,7 @@ describe('Clouds around the world map', () => {
   it('covers the whole canvas at every edge and zoom', () => {
     const { fixture, board, el } = setup();
     const b = board as any, view = rect(el('.viewport'));
-    for (const zoom of [b.zoomMin, 1, b.zoomMax]) for (const at of [-99999, 99999]) {
+    for (const zoom of [ZOOM_MIN, 1, maxZoom(1100, 662)]) for (const at of [-99999, 99999]) {
       b.zoom.set(zoom); const p = b.clampCamera(at, at, zoom); b.cameraX.set(p.x); b.cameraY.set(p.y); fixture.detectChanges();
       const clouds = rect(el('.map-clouds'));
       expect(clouds.left <= view.left && clouds.top <= view.top && clouds.right >= view.right && clouds.bottom >= view.bottom).withContext(`zoom ${zoom}, ${at}`).toBeTrue();
@@ -402,5 +403,60 @@ describe('Map framing above the chat', () => {
     fixture.nativeElement.querySelector('.map-meta').insertAdjacentHTML('afterbegin', '<div style="height:27px;width:220px"></div>');
     const players = fixture.nativeElement.querySelector('app-players-button button') as HTMLElement;
     expect(rect(players).bottom - view.top).toBeLessThanOrEqual(116);
+  });
+
+  describe('world map zoom', () => {
+    const wheel = (el: HTMLElement, deltaY: number, x: number, y: number) => el.dispatchEvent(new WheelEvent('wheel', { deltaY, clientX: x, clientY: y, bubbles: true, cancelable: true }));
+    it('opens as today, keeps what is under the mouse in place, and stops when one map almost fills the canvas', () => {
+      const { board, el } = setup(), under = () => [board.cameraX() + 500 / board.zoom(), board.cameraY() + 300 / board.zoom()];
+      expect(board.zoom()).toBe(1);
+      const view = rect(el('.viewport')), at = under();
+      for (let i = 0; i < 6; i++) wheel(el('.viewport'), -100, view.left + 500, view.top + 300);
+      expect(under()[0]).toBeCloseTo(at[0], 1); expect(under()[1]).toBeCloseTo(at[1], 1);
+      for (let i = 0; i < 30; i++) wheel(el('.viewport'), -100, view.left + 500, view.top + 300);
+      expect(board.zoom()).toBeCloseTo(0.9 * (view.height - 2 - 198) / 153, 1);
+      for (let i = 0; i < 60; i++) wheel(el('.viewport'), 100, view.left + 500, view.top + 300);
+      expect(board.zoom()).toBe(0.5);
+    });
+
+    it('a smaller canvas brings the zoom back inside its limit', () => {
+      const { board, host, fixture } = setup();
+      board.zoom.set(maxZoom(1100, 660));
+      host.style.height = '560px'; fixture.detectChanges(); board.onWindowResize();
+      expect(board.zoom()).toBeCloseTo(maxZoom(1098, 360), 1);
+    });
+
+    it('goes up to a map, but not when a drag ends over its pin', async () => {
+      const { board, el } = setup(), view = rect(el('.viewport'));
+      const pointer = (type: string, x: number) => el('.viewport').dispatchEvent(new PointerEvent(type, { pointerId: 1, pointerType: 'mouse', button: 0, clientX: x, clientY: view.top + 300, bubbles: true }));
+      spyOn(el('.viewport'), 'setPointerCapture'); spyOn(el('.viewport'), 'hasPointerCapture').and.returnValue(false);
+      pointer('pointerdown', 300); pointer('pointermove', 340); pointer('pointerup', 340);
+      board.zoomToTile('field'); await new Promise((r) => setTimeout(r, 60));
+      expect(board.zoom()).toBe(1);
+      await new Promise((r) => setTimeout(r, 260));
+      board.zoomToTile('field'); await new Promise((r) => setTimeout(r, 420));
+      expect(board.zoom()).toBeGreaterThan(2.5);
+      expect(board.cameraX() + (view.width - 2) / 2 / board.zoom()).toBeCloseTo(7.5 * 153, 0);
+    });
+
+    it('two fingers zoom on a touch screen, and lifting them is not a click', () => {
+      const { board, el } = setup(), view = rect(el('.viewport')), y = view.top + 300;
+      const finger = (type: string, id: number, x: number) => el('.viewport').dispatchEvent(new PointerEvent(type, { pointerId: id, pointerType: 'touch', clientX: x, clientY: y, bubbles: true }));
+      finger('pointerdown', 1, 400); finger('pointerdown', 2, 500); finger('pointermove', 2, 600);
+      expect(board.zoom()).toBeCloseTo(2, 1);
+      finger('pointerup', 2, 600); finger('pointerup', 1, 400);
+      const travel = spyOn(board, 'enter'); (el('.map-tile') as HTMLButtonElement).click();
+      expect(travel).not.toHaveBeenCalled();
+    });
+
+    it('shows people from mid distance on, and travelling still works up close', async () => {
+      const { board, fixture, host, el } = setup();
+      expect(host.querySelector('app-world-players')).toBeTruthy();
+      board.zoom.set(0.8); fixture.detectChanges(); expect(host.querySelector('app-world-players')).toBeNull();
+      board.zoom.set(3); fixture.detectChanges(); expect(host.querySelector('app-world-dots')).toBeTruthy();
+      const travel = spyOn(board, 'enter'); (el(`[data-map-id="${FIRST_HUNT_MAP}"]`) as HTMLButtonElement).click();
+      expect(travel).toHaveBeenCalledOnceWith(FIRST_HUNT_MAP);
+      expect(rect(el('.location-pin')).width).withContext('the marker does not grow with the map').toBeCloseTo(88, 0);
+    });
   });
 });

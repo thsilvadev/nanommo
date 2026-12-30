@@ -1,3 +1,15 @@
+### Jogadores no mapa-múndi — 2026-12-30
+
+API e frontend, sem migration nova (usa a `1802000000000`). **Sem push nem deploy.** Regra no SPEC, "Players on the world map".
+
+- **Três zooms:** longe, só o mapa; médio, um pino por mapa com até 3 retratos e "+N"; perto, um ponto branco por personagem passeando, com o retrato de quem está online.
+- **Zoom maior:** a roda do mouse agora chega até um mapa quase encher a tela; no celular, dois dedos. Clicar num pino aproxima. Clicar no chão continua viajando em qualquer zoom.
+- **Clicar num retrato** abre nome, nível, mensagem privada, amizade e bloqueio.
+- **Só mapas explorados**, sem quem você bloqueou. O servidor lê cada mapa no máximo uma vez a cada 10 segundos, não importa quanta gente olhe.
+- **Correções da revisão independente da conversa com o NPC:** escolher o NPC no seletor abre a cidade de qualquer página, senão a fala não aparecia; uma segunda fala longa começa do início; em tela baixa a caixa não passa mais por baixo dos botões de postura; as teclas da caixa não mexem mais em janelas e controles abertos; uma resposta que chega depois de sair não aparece no nome de outro NPC; soltar um item na caixa não pede mais para destruí-lo; a janela Quests diz a quem ir de qualquer lugar.
+
+**Validação:** `world-players` (novo) roda o serviço real em um PostgreSQL 16 descartável. Specs novas do zoom, dos pinos, dos pontos e do cartão; as correções da conversa ganharam teste. Na placa integrada desta máquina, 5 mapas com 50 retratos e 150 pontos cada: 54 quadros por segundo, contra 55 do mapa vazio. Build de produção sem erro. Visto em imagem com dados de exemplo (`docs/superpowers/specs/mockups/2026-12-29-jogadores-no-mapa-no-jogo.png`). Continuam falhando, na mesma linha antiga (`departureNeedsFood`), 2 testes de `gm-world-teleport.spec.ts` e 4 de `destination-route-preview.spec.ts`. **Falta:** ver no jogo com outras contas. De perto a arte atual fica borrada até o plano da arte do mapa.
+
 ### Conversa com o NPC em caixa própria — 2026-12-29
 
 Só frontend; a API não mudou. **Sem push nem deploy.** Regra no SPEC, "NPC conversation box".

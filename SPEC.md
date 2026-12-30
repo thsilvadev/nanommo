@@ -1885,9 +1885,23 @@ Quest turn-in verifies the configured Town NPC, expiry, objectives, delivered or
 
 Successful battle resolution updates configured kill objectives and makes an independent deterministic quest-drop roll inside its existing transaction. Each authoritative Gathering cycle similarly evaluates independent configured quest bonuses before the ordinary pool is processed; it does not alter normal Gathering output. These generic objective handlers are available for future data-authored quests, but no Gathering-bonus or quest-monster-drop objective is currently enabled in `quests.json`. Current live content is Cecilia's non-repeatable 20 Slime Gel + 20 Bat Wings + 10 Thorn Barks quest. The Quests window (Q) shows them, and the existing Town NPC panel displays individual offer/action/turn-in buttons. No database migration, live data mutation, or deployment was performed during the apply.
 
+### Players on the world map — 2026-12-30
+
+| Zoom | What shows | Click |
+|---|---|---|
+| Up to 0.8 | the map | travels |
+| Up to 2 | on each map with people, a pin with up to 3 online faces and "+N" for everybody else; only offline people: small dots and the number | a pin comes closer; the ground travels |
+| Above 2 | a white dot per character, strolling, groups together; online ones with their face | a face opens the card (private message, friend, block); the ground travels |
+
+- The map opens at zoom 1 and goes from 0.5 until one map almost fills the canvas (wheel, or two fingers).
+- Only explored maps, decided by the server (`GET /world/players`). Players I blocked are neither shown nor counted; I am not on my own list.
+- Per map at most 50 faces and 150 dots; the total is always real. Offline characters are a number, without a name.
+- Read on opening the map and every 15 s, only while people are showing. The server reads each map once every 10 s for everybody.
+- Dot positions are decoration. No invitation here: a group still asks for the same map.
+
 ### NPC conversation box — 2026-12-29
 
-- **Where:** over the town, centred at the bottom, above the chat (open or closed). The answers are a column to its right, or below it when the canvas is narrow. A long line scrolls inside the box.
+- **Where:** over the town, centred at the bottom, above the chat (open or closed). Choosing an NPC in the side panel opens the town view from any page. The answers are a column to its right, or below it when the canvas is narrow. A long line scrolls inside the box.
 - **Line:** the quest's, else the dialogue's, else the greeting. One letter every 24 ms, starting over for each NPC chosen. Item and place names are highlighted.
 - **Answers:** quest actions first, then the dialogue's choices. They show dimmed while the NPC speaks and work once the line ends. Brewing, crafting, cooking and the shop stay in the side panel.
 - **Keys:** a click or Space completes the line; arrows and Enter choose; Esc ends. No key acts while the player is writing. With nothing to answer, Enter goes to the chat.

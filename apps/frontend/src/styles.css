@@ -16,14 +16,17 @@
 .map-panel .destination-route polyline {
   fill: none;
   stroke: #e8c778;
-  stroke-width: 4;
+  stroke-width: calc(4px * var(--pin-scale, 1));
   stroke-linecap: round;
   stroke-linejoin: round;
-  stroke-dasharray: 9 13;
+  stroke-dasharray: calc(9px * var(--pin-scale, 1)) calc(13px * var(--pin-scale, 1));
   animation: destination-dashes 0.8s linear infinite;
   filter: drop-shadow(0 1px 3px #080603) drop-shadow(0 0 2px #e0b95b);
 }
-@keyframes destination-dashes { to { stroke-dashoffset: -44; } }
+@keyframes destination-dashes { to { stroke-dashoffset: calc(-44px * var(--pin-scale, 1)); } }
+/* Markers keep their size when the map comes closer than its natural size. */
+.map-panel :is(.location-pin, .destination-pinpoint, .town-waypoint) { transform-origin: 0 0; scale: var(--pin-scale, 1); }
+.map-panel .map-notification-dot { scale: var(--pin-scale, 1); }
 .map-panel .destination-pinpoint, .map-panel .town-waypoint {
   position: absolute;
   pointer-events: none;

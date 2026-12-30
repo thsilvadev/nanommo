@@ -67,6 +67,8 @@ import { EssenceSplitComponent } from './essence-split.component';
 import { TownTeleportComponent } from './town-teleport.component';
 import { QuestTrackerComponent } from './quest-tracker.component';
 import { MapPlayersStore } from '../../core/map-players.store';
+import { MapSpot, WorldPlayersComponent } from './world-map/world-players.component';
+import { TILE, clampZoom, maxZoom, zoomBand } from './world-map/world-zoom';
 import { NpcDialogueComponent } from './npc-dialogue/npc-dialogue.component';
 import { PlayersButtonComponent } from './players/players-button.component';
 import { PlayersPanelComponent } from './players/players-panel.component';
@@ -220,7 +222,7 @@ function recommendedLevelColor(recommended: number, level: number | undefined): 
   return level >= recommended ? '#86c97a' : recommended - level <= 5 ? '#f0c85a' : '#ff7a68';
 }
 
-@Component({ selector: 'app-map-board', standalone: true, imports: [FirstTripHintComponent, QuestTrackerComponent, HungerHelpComponent, CommonModule, TownSceneComponent, TownViewToggleComponent, ArenaToggleComponent, ArenaSceneComponent, WindowButtonComponent, NpcDialogueComponent, PlayersButtonComponent, PlayersPanelComponent], templateUrl: './map-board.html', styleUrl: './map-board.css', 
+@Component({ selector: 'app-map-board', standalone: true, imports: [FirstTripHintComponent, QuestTrackerComponent, HungerHelpComponent, CommonModule, TownSceneComponent, TownViewToggleComponent, ArenaToggleComponent, ArenaSceneComponent, WindowButtonComponent, WorldPlayersComponent, NpcDialogueComponent, PlayersButtonComponent, PlayersPanelComponent], templateUrl: './map-board.html', styleUrl: './map-board.css', 
   // Here because map-board.css is at its size budget.
   styles: [`
 /* Clouds past the art's edges, which fade into them; again on top, over the ends of the mist. Farther out, the plain colour. */
@@ -406,7 +408,7 @@ export class MapBoard implements OnChanges, OnDestroy, AfterViewInit {
   private drag: {id:number; startX:number; startY:number; cameraX:number; cameraY:number; moved:boolean}|null = null; private suppressClickUntil = 0; private lastCenteredMapId: string|null = null;
   @ViewChild('viewport') viewportElement?: ElementRef<HTMLElement>;
   @ViewChild('world') worldElement?: ElementRef<HTMLElement>;
-  private readonly worldWidth=2295; private readonly worldHeight=1989; private viewportWidth=0; private viewportHeight=0; private viewportResizeObserver:ResizeObserver|null=null; private readonly zoomMin=.5; private readonly zoomMax=1;
+  private readonly worldWidth=2295; private readonly worldHeight=1989; private viewportWidth=0; private viewportHeight=0; private viewportResizeObserver:ResizeObserver|null=null;
   constructor() {
     effect(onCleanup => {
       if (!this.preload.ready() || !this.tripCandidate() || this.viewMode() !== 'town'
@@ -685,7 +687,7 @@ export class MapBoard implements OnChanges, OnDestroy, AfterViewInit {
 
   /** The 88px marker's artwork sits slightly below the CSS box anchor; compensate only in motion. */
   locationPinRenderY():number{
-    return this.locationPinPosition().y-(this.isLocationPinTraveling()?7:0);
+    return this.locationPinPosition().y-(this.isLocationPinTraveling()?7/Math.max(1,this.zoom()):0);
   }
 
   /** Pin follows the current authoritative route leg, not a client-created route/timer. */
@@ -752,13 +754,56 @@ export class MapBoard implements OnChanges, OnDestroy, AfterViewInit {
     return {x:clamp(x,this.worldWidth-this.viewportWidth/zoom,MAP_ROOM.x/zoom),y:clamp(y,this.worldHeight-this.viewportHeight/zoom,MAP_ROOM.y/zoom)};
   }
   private centerOnCurrentMap(){const m=this.currentMap();if(!m||this.viewportWidth<=0||this.viewportHeight<=0||this.lastCenteredMapId===m.id)return;this.lastCenteredMapId=m.id;const z=this.zoom();const p=this.clampCamera(this.gridColumn(m)*153+76.5-this.viewportWidth/(2*z),this.gridRow(m)*153+76.5-this.viewportHeight/(2*z),z);this.cameraX.set(p.x);this.cameraY.set(p.y)}
-  onPointerDown(e:PointerEvent){if(this.viewMode()!=='map')return;if(e.button!==0&&e.pointerType==='mouse')return;this.hideTileTooltip();this.drag={id:e.pointerId,startX:e.clientX,startY:e.clientY,cameraX:this.cameraX(),cameraY:this.cameraY(),moved:false}}
-  onPointerMove(e:PointerEvent){if(this.viewMode()!=='map')return;const d=this.drag;if(!d||d.id!==e.pointerId)return;const dx=e.clientX-d.startX,dy=e.clientY-d.startY;if(Math.abs(dx)+Math.abs(dy)>5)d.moved=true;if(!d.moved)return;const viewport=e.currentTarget as HTMLElement;if(!viewport.hasPointerCapture(e.pointerId))viewport.setPointerCapture(e.pointerId);const z=this.zoom();const p=this.clampCamera(d.cameraX-dx/z,d.cameraY-dy/z,z);this.cameraX.set(p.x);this.cameraY.set(p.y)}
-  onPointerUp(e:PointerEvent){if(this.viewMode()!=='map')return;const d=this.drag;if(!d||d.id!==e.pointerId)return;if(d.moved)this.suppressClickUntil=Date.now()+250;this.drag=null}
-  onPointerCancel(e:PointerEvent){if(this.viewMode()!=='map')return;if(this.drag?.id===e.pointerId)this.drag=null}
+  onPointerDown(e:PointerEvent){if(this.viewMode()!=='map')return;if(e.button!==0&&e.pointerType==='mouse')return;this.hideTileTooltip();this.stopApproach();if(e.pointerType==='touch'){this.fingers.set(e.pointerId,{x:e.clientX,y:e.clientY});if(this.fingers.size===2){this.drag=null;return}}this.drag={id:e.pointerId,startX:e.clientX,startY:e.clientY,cameraX:this.cameraX(),cameraY:this.cameraY(),moved:false}}
+  onPointerMove(e:PointerEvent){if(this.viewMode()!=='map')return;if(this.fingers.size===2&&this.fingers.has(e.pointerId)){this.pinch(e);return}const d=this.drag;if(!d||d.id!==e.pointerId)return;const dx=e.clientX-d.startX,dy=e.clientY-d.startY;if(Math.abs(dx)+Math.abs(dy)>5)d.moved=true;if(!d.moved)return;const viewport=e.currentTarget as HTMLElement;if(!viewport.hasPointerCapture(e.pointerId))viewport.setPointerCapture(e.pointerId);const z=this.zoom();const p=this.clampCamera(d.cameraX-dx/z,d.cameraY-dy/z,z);this.cameraX.set(p.x);this.cameraY.set(p.y)}
+  onPointerUp(e:PointerEvent){if(this.fingers.size===2)this.suppressClickUntil=Date.now()+250;this.fingers.delete(e.pointerId);if(this.viewMode()!=='map')return;const d=this.drag;if(!d||d.id!==e.pointerId)return;if(d.moved)this.suppressClickUntil=Date.now()+250;this.drag=null}
+  onPointerCancel(e:PointerEvent){this.fingers.delete(e.pointerId);if(this.viewMode()!=='map')return;if(this.drag?.id===e.pointerId)this.drag=null}
   onViewportClick(e:MouseEvent){if(this.viewMode()!=='map')return;if(Date.now()<this.suppressClickUntil){e.preventDefault();e.stopPropagation();return}const target=e.target as HTMLElement;const button=target.closest?.('.map-tile') as HTMLButtonElement|null;if(!button||button.disabled)return;const tile=this.maps.find(m=>m.id===button.getAttribute('data-map-id'));if(tile)this.onTileClick(e,tile)}
   onTileClick(e:MouseEvent,tile:any){if(Date.now()<this.suppressClickUntil){e.preventDefault();e.stopPropagation();return}if(tile.isClickable===false||(!this.gmTeleport.enabled()&&!this.isRevealed(tile.coordinates.x,tile.coordinates.y)))return;this.selected.set(tile.id);this.enter(tile.id)}
-  onWheel(e:WheelEvent){if(this.viewMode()!=='map')return;e.preventDefault();const viewport=e.currentTarget as HTMLElement;const rect=viewport.getBoundingClientRect();const localX=e.clientX-rect.left,localY=e.clientY-rect.top;const oldZoom=this.zoom();const nextZoom=Math.max(this.zoomMin,Math.min(this.zoomMax,Number((oldZoom*(e.deltaY>0?.9:1.1)).toFixed(4))));if(nextZoom===oldZoom)return;const worldX=this.cameraX()+localX/oldZoom,worldY=this.cameraY()+localY/oldZoom;const p=this.clampCamera(worldX-localX/nextZoom,worldY-localY/nextZoom,nextZoom);this.zoom.set(nextZoom);this.cameraX.set(p.x);this.cameraY.set(p.y)}
+  onWheel(e:WheelEvent){
+    if(this.viewMode()!=='map')return;
+    e.preventDefault();
+    const rect=(e.currentTarget as HTMLElement).getBoundingClientRect();
+    this.zoomAt(this.zoom()*(e.deltaY>0?.9:1.1),e.clientX-rect.left,e.clientY-rect.top);
+  }
+  /** What is under the point stays under it. */
+  private zoomAt(wanted:number,localX:number,localY:number){
+    this.stopApproach();
+    const oldZoom=this.zoom(),nextZoom=clampZoom(Number(wanted.toFixed(4)),this.viewportWidth,this.viewportHeight);
+    if(nextZoom===oldZoom)return;
+    const p=this.clampCamera(this.cameraX()+localX/oldZoom-localX/nextZoom,this.cameraY()+localY/oldZoom-localY/nextZoom,nextZoom);
+    this.zoom.set(nextZoom);this.cameraX.set(p.x);this.cameraY.set(p.y);
+  }
+  /** Two fingers: there is no wheel to go back with on a touch screen. */
+  private readonly fingers=new Map<number,{x:number;y:number}>();
+  private pinch(e:PointerEvent){
+    const before=[...this.fingers.values()];
+    this.fingers.set(e.pointerId,{x:e.clientX,y:e.clientY});
+    const [a,b]=this.fingers.values(),rect=(e.currentTarget as HTMLElement).getBoundingClientRect(),was=Math.hypot(before[0].x-before[1].x,before[0].y-before[1].y);
+    if(was>0)this.zoomAt(this.zoom()*Math.hypot(a.x-b.x,a.y-b.y)/was,(a.x+b.x)/2-rect.left,(a.y+b.y)/2-rect.top);
+  }
+  private approachFrame=0;
+  private stopApproach(){cancelAnimationFrame(this.approachFrame);this.approachFrame=0}
+  /** Goes up to a map until it almost fills the canvas. */
+  zoomToTile(mapId:string){
+    const tile=this.maps.find(m=>m.id===mapId);
+    // The end of a drag over a pin is not a click on it.
+    if(!tile||Date.now()<this.suppressClickUntil)return;
+    this.stopApproach();
+    const from=this.zoom(),to=maxZoom(this.viewportWidth,this.viewportHeight),w=this.viewportWidth,h=this.viewportHeight;
+    const start={x:this.cameraX()+w/(2*from),y:this.cameraY()+h/(2*from)},end={x:(this.gridColumn(tile)+.5)*TILE,y:(this.gridRow(tile)+.5)*TILE};
+    const show=(done:number)=>{const zoom=from*(to/from)**done,p=this.clampCamera(start.x+(end.x-start.x)*done-w/(2*zoom),start.y+(end.y-start.y)*done-h/(2*zoom),zoom);this.zoom.set(done===1?to:zoom);this.cameraX.set(p.x);this.cameraY.set(p.y)};
+    if(matchMedia('(prefers-reduced-motion: reduce)').matches){show(1);return}
+    const began=performance.now(),step=()=>{const t=Math.min(1,(performance.now()-began)/300);show(t*(2-t));this.approachFrame=t<1?requestAnimationFrame(step):0};
+    this.approachFrame=requestAnimationFrame(step);
+  }
+  readonly mapSize=signal({width:0,height:0});
+  readonly mapCamera=computed(()=>({x:this.cameraX(),y:this.cameraY(),zoom:this.zoom(),...this.mapSize()}));
+  readonly showWorldPlayers=computed(()=>this.viewMode()==='map'&&zoomBand(this.zoom())!=='far'&&this.mapSize().width>0);
+  private spotsOf:any[]|null=null; private spots:ReadonlyMap<string,MapSpot>=new Map();
+  mapSpots(){if(this.spotsOf!==this.maps){this.spotsOf=this.maps;this.spots=new Map(this.maps.map(m=>[m.id,{col:this.gridColumn(m),row:this.gridRow(m),name:m.name}]))}return this.spots}
+  private marked:string[]=[];
+  markedMaps(){const next=[this.character.character()?.currentMapId??'',this.displayDestinationMapId()??''];if(next.join()!==this.marked.join())this.marked=next;return this.marked}
   showTileTooltip(tile:any,e:PointerEvent|FocusEvent){this.hoveredMap.set(tile);if(e instanceof PointerEvent)this.tooltipPointer={x:e.clientX,y:e.clientY};else{const r=(e.target as HTMLElement).getBoundingClientRect();this.tooltipPointer={x:r.left+r.width/2,y:r.top+r.height/2}}this.renderTileTooltip()}
   moveTileTooltip(e:PointerEvent){this.tooltipPointer={x:e.clientX,y:e.clientY};this.positionTileTooltip()}
   hideTileTooltip(){this.hoveredMap.set(null);this.tooltipEl?.remove();this.tooltipEl=null}
@@ -950,10 +995,10 @@ export class MapBoard implements OnChanges, OnDestroy, AfterViewInit {
     // Everything that frames the 2D map works on what is left above the chat.
     const width=element.clientWidth,height=element.clientHeight-this.bottomInset();
     if(width<=0||height<=0||(width===this.viewportWidth&&height===this.viewportHeight))return;
-    const previousWidth=this.viewportWidth,previousHeight=this.viewportHeight,z=this.zoom();
-    this.viewportWidth=width;this.viewportHeight=height;
+    const previousWidth=this.viewportWidth,previousHeight=this.viewportHeight,old=this.zoom(),z=clampZoom(old,width,height);
+    this.viewportWidth=width;this.viewportHeight=height;this.mapSize.set({width,height});this.zoom.set(z);
     if(previousWidth>0&&previousHeight>0){
-      const centerX=this.cameraX()+previousWidth/(2*z),centerY=this.cameraY()+previousHeight/(2*z);
+      const centerX=this.cameraX()+previousWidth/(2*old),centerY=this.cameraY()+previousHeight/(2*old);
       const p=this.clampCamera(centerX-width/(2*z),centerY-height/(2*z),z);
       this.cameraX.set(p.x);this.cameraY.set(p.y);
     }else{
@@ -973,7 +1018,7 @@ export class MapBoard implements OnChanges, OnDestroy, AfterViewInit {
   }
   /** Fog cells draw pre-rendered cloud images instead of re-blurring CSS gradients every frame (see fog-sprites.ts). */
   private applyBakedFog(){const world=this.worldElement?.nativeElement;if(!world||!installFogStyles())return;world.classList.add('fog-baked')}
-  ngOnDestroy(){this.viewportResizeObserver?.disconnect();this.stopTransitionPoll();this.hideTileTooltip();if(this.fleeNoticeTimeout!==null)clearTimeout(this.fleeNoticeTimeout)}
+  ngOnDestroy(){this.stopApproach();this.viewportResizeObserver?.disconnect();this.stopTransitionPoll();this.hideTileTooltip();if(this.fleeNoticeTimeout!==null)clearTimeout(this.fleeNoticeTimeout)}
 }
 
 @Component({ selector: 'app-inventory-grid', standalone: true, imports: [EssenceGlowDirective, EssenceDialogComponent, ItemTooltipComponent, CommonModule, ActionStateComponent, CdkDropList, CdkDrag, CdkDragPreview, CdkDragPlaceholder, CdkConnectedOverlay, CdkOverlayOrigin, CdkTrapFocus, TooltipPositionDirective, ScreenDialogDirective], templateUrl: './inventory-grid.html', styleUrl: './inventory-grid.css', styles: [':host(.market-inventory-grid) .panel{height:auto;min-height:0;padding:0;background:transparent}:host(.market-inventory-grid) .panel-title{font-size:15px;letter-spacing:1px;margin-bottom:5px}:host(.market-inventory-grid) .inventory-sort-button{width:25px;height:23px}:host(.market-inventory-grid) .inv-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));grid-template-rows:none;grid-auto-flow:row;grid-auto-rows:min-content;align-content:start;gap:3px;height:123px;max-height:123px;min-height:123px;box-sizing:border-box;overflow-y:auto;overflow-x:hidden;flex:0 0 240px}:host(.market-inventory-grid) .inv-slot{width:100%;height:auto;min-height:0;aspect-ratio:1/1;align-self:start;box-sizing:border-box}:host(.market-inventory-grid) .item b{font-size:12px;right:2px;bottom:1px}'] })
@@ -1152,10 +1197,10 @@ export class InventoryGrid implements OnDestroy {
     this.setGroundTarget(this.groundAtPoint(event.clientX, event.clientY));
   }
 
-  /** The "ground" is the whole map/arena/town viewport on the grind screen (never another drop list or its round buttons). */
+  /** The "ground" is the whole map/arena/town viewport on the grind screen (never another drop list, its round buttons or an NPC talking). */
   private groundAtPoint(x: number, y: number): HTMLElement | null {
     const element = document.elementFromPoint(x, y);
-    if (!element || element.closest('.cdk-drop-list, .map-buttons')) return null;
+    if (!element || element.closest('.cdk-drop-list, .map-buttons, app-npc-dialogue')) return null;
     return element.closest<HTMLElement>('.grind-map');
   }
   private setGroundTarget(target: HTMLElement | null) {
@@ -1312,6 +1357,8 @@ export class VendorPanel {
     if (hidden > 0) panel.scrollTop += hidden;
   }
   private readonly windows = inject(GameWindowsStore);
+  private readonly router = inject(Router);
+  private readonly worldView = inject(WorldViewState);
   readonly town = inject(TownStore);
   readonly openedMail = signal<any|null>(null);
   readonly mailboxDeleteConfirm = signal(false);
@@ -1380,8 +1427,15 @@ export class VendorPanel {
   chooseNpc(select: HTMLSelectElement) {
     const id = select.value;
     this.vendor.selectNpc(id);
-    if (id) this.town.approachNpc(id);
     if (this.npcByPointer) select.blur();
+    const mapId = this.vendor.character.character()?.currentMapId;
+    if (!id || !mapId) return;
+    this.town.approachNpc(id);
+    // They speak over the town, whatever page or view this panel is beside.
+    this.worldView.townChoice.set({ mapId, mode: 'town' });
+    void this.router.navigateByUrl('/play/grind').then(() => {
+      if (matchMedia('(max-width: 899px)').matches) document.querySelector('.grind-map')?.scrollIntoView({ block: 'start', behavior: 'smooth' });
+    });
   }
   stockAt(slot: number) { return this.vendor.stock().find(x => x.slotIndex === slot); }
   warehouseAt(slot:number) { return this.vendor.warehouse().find(x=>x.slotIndex===slot); }
