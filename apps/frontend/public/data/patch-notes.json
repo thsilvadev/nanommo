@@ -1,5 +1,20 @@
 [
   {
+    "version": "0.3.36",
+    "date": "2026-12-30T22:10:40.650Z",
+    "pr": 54,
+    "notes": {
+      "title": {
+        "pt": "Bestiário, bolsa maior e ajustes de batalha",
+        "en": "Bestiary, bigger bag and battle fixes"
+      },
+      "body": {
+        "pt": "**Novo Bestiário:** veja todos os monstros que você enfrentou, com mapas, drops, natureza, atributos e chances. Os detalhes são desbloqueados após cinco abates de cada monstro. Use a busca para achar monstros e drops.\n\n**Batalha:**\n- Concentração agora custa 50, 65 e 80.\n- Corpos caídos podem ser atravessados: você passa para a célula livre atrás, ou troca de lugar quando não há uma.\n- Muralha de Fogo inimiga bloqueia arremessos e puxões.\n- O histórico guarda suas últimas trinta batalhas; batalhas fugidas não são salvas.\n\n**Outros:**\n- A bolsa tem 80 espaços. Acertos críticos e erros têm sons próprios.\n- Clique no nome de alguém no chat para enviar uma mensagem privada. A lista de jogadores no mapa oferece pedido de amizade.\n- Itens, monstros e mais agora aparecem em português.\n\n**Corrigido:** a barra superior cabe em 1280 px, trocas com NPCs e drops aleatórios mostram os nomes dos itens, e sair encerra sua sessão de verdade.",
+        "en": "**New Bestiary:** see every monster you've fought, with maps, drops, nature, stats and chances. Details unlock after five kills of each monster. Use the search to find monsters and drops.\n\n**Battle:**\n- Concentration now costs 50, 65 and 80.\n- Fallen bodies can be crossed: step past them to the free cell behind, or swap places when there is none.\n- A foe's Fire Wall stops throws and pulls.\n- Battle history keeps your last thirty battles; fled battles aren't saved.\n\n**Other:**\n- Your bag has 80 slots. Critical hits and misses have their own sounds.\n- Click a name in chat to send a private message. The player list on the map offers a friend request.\n- Items, monsters and more now appear in Portuguese.\n\n**Fixed:** the top bar fits at 1280 px, NPC trades and random drops show item names, and signing out fully ends your session."
+      }
+    }
+  },
+  {
     "version": "0.3.35",
     "date": "2026-12-30T19:12:38.766Z",
     "pr": 53,
